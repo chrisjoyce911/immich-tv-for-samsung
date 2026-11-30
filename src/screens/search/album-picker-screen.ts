@@ -1,6 +1,7 @@
 import type { AlbumService } from "../../app/album-service";
 import type { Album } from "../../domain/album";
 import { maxSearchAlbums, type SearchAlbum } from "../../domain/search";
+import { formatAlbumName } from "../../presentation/album-labels";
 import { createAlbumTile, albumTileLabel, setAlbumTileCover } from "../albums/album-tile";
 import { mountCardGrid } from "../card-grid";
 import { createPickerSelection } from "./picker-selection";
@@ -68,7 +69,7 @@ export function mountAlbumPicker(options: AlbumPickerOptions): AlbumPickerContro
       return;
     }
 
-    if (selection.toggle({ id: album.id, name: album.name }, album.name)) {
+    if (selection.toggle({ id: album.id, name: album.name }, formatAlbumName(album))) {
       grid.refreshCards();
     }
   }

@@ -5,6 +5,7 @@ import type {
   SearchMediaType,
   SearchPlace
 } from "../domain/search";
+import { formatAlbumName } from "./album-labels";
 import { shortMonthNames } from "./date-labels";
 import { formatPersonName } from "./person-labels";
 
@@ -76,7 +77,7 @@ export function formatSearchPlaceShort(place: SearchPlace): string {
 // One album's name, or "3 albums"; null with none chosen.
 export function formatSearchAlbumsSummary(albums: SearchAlbum[]): string | null {
   if (albums.length === 1) {
-    return albums[0]!.name || "1 album";
+    return formatAlbumName(albums[0]!);
   }
 
   return albums.length > 1 ? `${albums.length} albums` : null;

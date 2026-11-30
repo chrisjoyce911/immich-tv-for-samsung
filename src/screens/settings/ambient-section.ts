@@ -14,6 +14,7 @@ import {
   formatAmbientSeconds,
   formatAmbientStop
 } from "../../presentation/ambient-labels";
+import { formatAlbumName } from "../../presentation/album-labels";
 import { mountSettingsDropdown } from "./settings-dropdown";
 import { requireElement, type SettingsSection } from "./settings-section";
 
@@ -98,8 +99,11 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
 
     albumField.hidden = chosen !== "album";
     orderField.hidden = !ambientOrderApplies(chosen);
-    albumButton.textContent = album ? album.name : "Choose an album";
-    albumButton.setAttribute("aria-label", album ? `Album: ${album.name}` : "Choose an album");
+    albumButton.textContent = album ? formatAlbumName(album) : "Choose an album";
+    albumButton.setAttribute(
+      "aria-label",
+      album ? `Album: ${formatAlbumName(album)}` : "Choose an album"
+    );
   }
 
   function setVideosAllowed(allowed: boolean): void {

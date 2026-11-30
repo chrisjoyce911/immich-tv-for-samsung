@@ -115,6 +115,16 @@ describe("Albums screen", () => {
     expect(focusedIndex()).toBe("7");
   });
 
+  it("shows an untitled album with a neutral name", async () => {
+    mount(async () => [album(0), { ...album(1), name: "" }]);
+
+    screen!.show();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(2));
+
+    expect(tiles()[1]?.getAttribute("aria-label")).toBe("Untitled album, 2 assets");
+    expect(tiles()[1]?.querySelector(".album-name")?.textContent).toBe("Untitled album");
+  });
+
   it("shows an empty library and leaves focus with the rail", async () => {
     const { onReturnToShell } = mount(async () => []);
 
