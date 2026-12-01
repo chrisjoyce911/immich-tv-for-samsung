@@ -96,10 +96,11 @@ describe("album sorting", () => {
     expect(ids(library)).toEqual(before);
   });
 
-  it("reads an unknown stored order as Recently updated", () => {
+  it("reads an unknown stored order as Newest photos", () => {
     expect(normalizeAlbumSortOrder("name")).toBe("name");
-    expect(normalizeAlbumSortOrder("sideways")).toBe("recently-updated");
-    expect(normalizeAlbumSortOrder(undefined)).toBe("recently-updated");
+    expect(normalizeAlbumSortOrder("recently-updated")).toBe("recently-updated");
+    expect(normalizeAlbumSortOrder("sideways")).toBe("newest");
+    expect(normalizeAlbumSortOrder(undefined)).toBe("newest");
   });
 });
 

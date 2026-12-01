@@ -3,15 +3,18 @@ import type { Album } from "./album";
 // How the Albums screen orders albums. The choice is remembered on the TV.
 export type AlbumSortOrder = "most-photos" | "name" | "newest" | "oldest" | "recently-updated";
 
+// Recently updated comes last: it relies on Immich's
+// lastModifiedAssetTimestamp, which Immich marks as used only by its mobile
+// app and may remove (the album's own updatedAt stands in without it).
 export const albumSortOrders: AlbumSortOrder[] = [
-  "recently-updated",
   "newest",
   "oldest",
   "name",
-  "most-photos"
+  "most-photos",
+  "recently-updated"
 ];
 
-export const defaultAlbumSortOrder: AlbumSortOrder = "recently-updated";
+export const defaultAlbumSortOrder: AlbumSortOrder = "newest";
 
 export function normalizeAlbumSortOrder(value: unknown): AlbumSortOrder {
   return albumSortOrders.find((order) => order === value) ?? defaultAlbumSortOrder;

@@ -33,7 +33,7 @@ describe("app settings store", () => {
     const store = createLocalAppSettingsStore(createMemoryStorage());
 
     expect(store.load()).toEqual({
-      albumSort: "recently-updated",
+      albumSort: "newest",
       ambient: defaultAmbientSettings,
       autoplayVideos: false,
       highContrast: false,
@@ -103,7 +103,7 @@ describe("app settings store", () => {
     );
   });
 
-  it("reads a version 6 file without the album sort as Recently updated", () => {
+  it("reads a version 6 file without the album sort as Newest photos", () => {
     const load = (albumSort?: unknown) =>
       createLocalAppSettingsStore(
         createMemoryStorage({
@@ -112,8 +112,8 @@ describe("app settings store", () => {
       ).load().albumSort;
 
     expect(appSettingsSchemaVersion).toBe(7);
-    expect(load()).toBe("recently-updated");
-    expect(load("sideways")).toBe("recently-updated");
+    expect(load()).toBe("newest");
+    expect(load("sideways")).toBe("newest");
     expect(load("oldest")).toBe("oldest");
   });
 
@@ -127,7 +127,7 @@ describe("app settings store", () => {
     );
 
     expect(store.load()).toEqual({
-      albumSort: "recently-updated",
+      albumSort: "newest",
       ambient: defaultAmbientSettings,
       autoplayVideos: true,
       highContrast: false,
