@@ -6,6 +6,8 @@ import type { ConnectionService } from "../app/connection-service";
 import type { AppSettingsStore } from "../storage/app-settings-store";
 import { createConnectionSection } from "./settings/connection-section";
 import { createPhonePairing, type PhonePairing } from "./settings/phone-pairing";
+import { createAccountsSection, type AccountsSection } from "./settings/accounts-section";
+import type { AccountList } from "../domain/accounts";
 import { createPairClient, hasScheme, type PairClient } from "../api/pairing/pair-client";
 import { normalizeServerUrl } from "../utils/url";
 import type { AmbientSettings } from "../domain/ambient";
@@ -41,7 +43,15 @@ type SettingsBackOptions = {
 };
 
 type ConnectionScreenOptions = {
+  // The saved Immich accounts (#17); without them, Settings has no Accounts
+  // section.
+  accounts?: { list(): AccountList; setName(name: string): void };
   documentRef?: Document;
+  // Settings › Accounts asked to start a new account, switch to one, or
+  // remove one. The application does it, then updates Settings.
+  onAddAccount?(): void;
+  onRemoveAccount?(id: string): void;
+  onSwitchAccount?(id: string): void;
   onBack?(options?: SettingsBackOptions): void;
   onReturnToShell?(): void;
   // Every successful Save, after the app settings are stored.
@@ -69,6 +79,10 @@ export type ConnectionScreenController = {
   requestExit(): boolean;
   // Focuses Settings → Ambient's album field.
   focusAmbientAlbum(): void;
+  // Shows the accounts again after one was removed.
+  refreshAccounts(message?: string): void;
+  // Opens Connection, empty, for a new account to be set up.
+  startNewAccount(): void;
   // Shows Settings again as it was left, unsaved changes included, after a
   // child screen (the ambient album picker).
   resumeAfterAlbumPicker(album: { id: string; name: string } | null): void;
@@ -92,6 +106,22 @@ export function mountConnectionScreen(
     createHomeSection(documentRef),
     ambient
   ];
+
+  const accounts = options.accounts;
+  let accountsSection: AccountsSection | null = null;
+
+  if (accounts) {
+    accountsSection = createAccountsSection(documentRef, () => accounts.list());
+    // Right after Connection on the rail.
+    sections.splice(1, 0, accountsSection);
+  } else {
+    // Without accounts the section isn't there at all, as Support Us in a
+    // store build.
+    ["settings-section-accounts", "settings-panel-accounts"].forEach((id) => {
+      const element = requireElement(documentRef, id);
+      element.parentNode?.removeChild(element);
+    });
+  }
 
   if (options.supportPage) {
     sections.push(createSupportSection(documentRef, options.supportPage));
@@ -222,6 +252,31 @@ export function mountConnectionScreen(
       updateDirtyStatus();
       startDirtyStatusTimer();
     },
+    refreshAccounts(message) {
+      if (accounts && accountsSection) {
+        // The account in use may have changed: show its connection.
+        hydrateForm();
+        savedSnapshot = readSettingsSnapshot();
+        updateDirtyStatus();
+        accountsSection.render(accounts.list());
+        accountsSection.firstControl().focus();
+        accountsSection.showStatus(message ?? "");
+      }
+    },
+    startNewAccount() {
+      pairing.close();
+      hydrateForm();
+      savedSnapshot = readSettingsSnapshot();
+      hideSettingsPanels();
+      activeSection = connection;
+      showSettingsSection(connection);
+      connection.disableTextEntry();
+      connection.showStatus(
+        "New account: enter its server address, then Pair with phone or an API key."
+      );
+      connection.firstControl().focus();
+      updateDirtyStatus();
+    },
     focusAmbientAlbum() {
       documentRef.getElementById("ambient-album")?.focus();
     },
@@ -277,6 +332,8 @@ export function mountConnectionScreen(
       const settings = options.service.save(connection.readConnection());
       const appSettings = options.settingsStore.save(readFormAppSettings());
 
+      nameSavedAccount(settings);
+
       connection.showSavedConnection(settings);
       sections.forEach((section) => section.showAppSettings(appSettings));
       setSettingsStatus("Settings saved.", "success");
@@ -291,6 +348,54 @@ export function mountConnectionScreen(
 
       return false;
     }
+  }
+
+  // Settings › Accounts. Switching or adding leaves Settings' other changes
+  // behind, so it waits until they are saved or undone.
+  function handleAccountAction(action: string): void {
+    const target = documentRef.activeElement as HTMLElement | null;
+    const id = target?.getAttribute("data-account-id") ?? "";
+
+    if (action === "remove-account") {
+      if (target && accountsSection?.confirmRemove(target)) {
+        options.onRemoveAccount?.(id);
+      }
+
+      return;
+    }
+
+    if (action === "switch-account" && target?.getAttribute("data-active") === "true") {
+      accountsSection?.showStatus("This account is already in use.");
+      return;
+    }
+
+    if (hasUnsavedSettings()) {
+      accountsSection?.showStatus("Save or undo your other changes first.", "error");
+      return;
+    }
+
+    if (action === "add-account") {
+      options.onAddAccount?.();
+    } else {
+      options.onSwitchAccount?.(id);
+    }
+  }
+
+  // Names the account just saved after the Immich user it signs in as.
+  function nameSavedAccount(settings: ConnectionSettings): void {
+    if (!accounts) {
+      return;
+    }
+
+    options.service
+      .test(settings)
+      .then((result) => {
+        accounts.setName(result.userLabel);
+        accountsSection?.render(accounts.list());
+      })
+      .catch(() => {
+        // Unnamed until the next save; the server address stands in for it.
+      });
   }
 
   // The form's current choices, saved or not, over the saved settings.
@@ -338,6 +443,11 @@ export function mountConnectionScreen(
 
     if (action === "restart-pairing") {
       pairing.restart();
+      return;
+    }
+
+    if (action === "switch-account" || action === "add-account" || action === "remove-account") {
+      handleAccountAction(action);
       return;
     }
 
