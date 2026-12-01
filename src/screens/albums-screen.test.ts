@@ -181,7 +181,7 @@ describe("Albums screen", () => {
     expect(byId("albums-sort").getAttribute("aria-expanded")).toBe("false");
     expect(save).not.toHaveBeenCalled();
 
-    // Name A–Z is the fourth choice; Most photos is the fifth.
+    // Name A–Z is the third choice; Most photos is the fourth.
     pressKey(remoteKeys.enter);
     pressKey(remoteKeys.down);
     pressKey(remoteKeys.enter);

@@ -55,7 +55,7 @@ function migrateStoredAppSettings(stored: StoredAppSettings): Partial<AppSetting
   // 5-second default.
   // Version 4 to 5 added the supporter toggle (ADR 0021), off when missing.
   // Version 5 to 6 added the OLED keep-awake (ADR 0023), off when missing.
-  // Version 6 to 7 added the Albums screen's sort order, Recently updated
+  // Version 6 to 7 added the Albums screen's sort order, Newest photos
   // when missing.
   delete settings.schemaVersion;
 
