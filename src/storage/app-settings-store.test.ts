@@ -33,6 +33,7 @@ describe("app settings store", () => {
     const store = createLocalAppSettingsStore(createMemoryStorage());
 
     expect(store.load()).toEqual({
+      albumSort: "recently-updated",
       ambient: defaultAmbientSettings,
       autoplayVideos: false,
       highContrast: false,
@@ -69,6 +70,7 @@ describe("app settings store", () => {
     const storage = createMemoryStorage();
     const store = createLocalAppSettingsStore(storage);
     const settings = {
+      albumSort: "name" as const,
       ambient: {
         album: { id: "album-1", name: "Summer Example" },
         includeVideos: true,
@@ -101,6 +103,20 @@ describe("app settings store", () => {
     );
   });
 
+  it("reads a version 6 file without the album sort as Recently updated", () => {
+    const load = (albumSort?: unknown) =>
+      createLocalAppSettingsStore(
+        createMemoryStorage({
+          "immich-tv.app-settings": JSON.stringify({ albumSort, schemaVersion: 6 })
+        })
+      ).load().albumSort;
+
+    expect(appSettingsSchemaVersion).toBe(7);
+    expect(load()).toBe("recently-updated");
+    expect(load("sideways")).toBe("recently-updated");
+    expect(load("oldest")).toBe("oldest");
+  });
+
   it("migrates unversioned settings, defaulting newer settings", () => {
     const store = createLocalAppSettingsStore(
       createMemoryStorage({
@@ -111,6 +127,7 @@ describe("app settings store", () => {
     );
 
     expect(store.load()).toEqual({
+      albumSort: "recently-updated",
       ambient: defaultAmbientSettings,
       autoplayVideos: true,
       highContrast: false,
@@ -228,14 +245,13 @@ describe("app settings store", () => {
     });
     const store = createLocalAppSettingsStore(storage);
 
-    expect(appSettingsSchemaVersion).toBe(6);
     expect(store.load()).toEqual({ ...version5, oledKeepAwake: false });
 
     store.save({ ...store.load(), oledKeepAwake: true });
 
     expect(JSON.parse(storage.values["immich-tv.app-settings"]!)).toMatchObject({
       oledKeepAwake: true,
-      schemaVersion: 6
+      schemaVersion: appSettingsSchemaVersion
     });
     expect(store.load()).toEqual({ ...version5, oledKeepAwake: true });
   });
