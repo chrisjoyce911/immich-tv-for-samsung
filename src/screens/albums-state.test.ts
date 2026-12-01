@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { testAlbum } from "../test/album";
 import {
   calculateRenderedAssetWindow,
   calculateThumbnailRetentionWindow
@@ -16,12 +17,11 @@ describe("album screen state", () => {
   it("shows no count once albums have loaded", () => {
     expect(
       getAlbumStatus([
-        {
+        testAlbum({
           assetCount: 1,
           id: "album-id",
-          name: "Holiday",
-          thumbnailAssetId: null
-        }
+          name: "Holiday"
+        })
       ])
     ).toEqual({
       message: "",

@@ -6,6 +6,7 @@ import { defaultAppSettings } from "../domain/app-settings";
 import { homeRailOrder } from "../domain/home";
 import { silentLogger } from "../logging/logger";
 import { remoteKeys } from "../platform/tizen/keys";
+import { testAlbum } from "../test/album";
 import { byId, loadAppMarkup, pressKey } from "../test/app-markup";
 import { mountAlbumDetailScreen } from "./album-detail-screen";
 import { mountAlbumsScreen } from "./albums-screen";
@@ -89,7 +90,7 @@ describe("stalled Immich server", () => {
     });
     destroyers.push(screen.destroy);
 
-    screen.show({ assetCount: 3, id: "album", name: "Holiday", thumbnailAssetId: null }, "albums");
+    screen.show(testAlbum({ assetCount: 3, id: "album", name: "Holiday" }), "albums");
     await expireRequests();
 
     const retry = byId("collection-retry");

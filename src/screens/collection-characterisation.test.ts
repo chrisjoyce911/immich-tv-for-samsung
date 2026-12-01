@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AlbumService } from "../app/album-service";
 import type { AlbumAsset, AlbumAssetPageToken, SortOrder, TimelineBucket } from "../domain/album";
 import { TestDocument } from "../test/document";
+import { testAlbum } from "../test/album";
 import { mountAlbumDetailScreen } from "./album-detail-screen";
 
 // Characterisation tests for the shared collection screen's album grid,
@@ -192,10 +193,7 @@ afterEach(() => {
 describe("album grid remote navigation", () => {
   async function openAlbum() {
     const f = (active = fixture());
-    f.controller.show(
-      { assetCount: 14, id: "album", name: "Holiday", thumbnailAssetId: null },
-      "albums"
-    );
+    f.controller.show(testAlbum({ assetCount: 14, id: "album", name: "Holiday" }), "albums");
     await f.settled();
     return f;
   }
@@ -279,10 +277,7 @@ describe("album grid remote navigation", () => {
 
   it("counts an album from its asset count, not a page-reported total", async () => {
     const f = (active = fixture({ pageTotal: 3 }));
-    f.controller.show(
-      { assetCount: 14, id: "album-1", name: "Holiday", thumbnailAssetId: null },
-      "albums"
-    );
+    f.controller.show(testAlbum({ assetCount: 14, id: "album-1", name: "Holiday" }), "albums");
     await f.settled();
 
     expect(f.counts()).toEqual(["14", "14"]);
@@ -602,10 +597,7 @@ describe("Photos date rail acceleration", () => {
 
   it("leaves CH alone outside the Photos grid and rail", async () => {
     const f = (active = fixture());
-    f.controller.show(
-      { assetCount: 14, id: "album", name: "Holiday", thumbnailAssetId: null },
-      "albums"
-    );
+    f.controller.show(testAlbum({ assetCount: 14, id: "album", name: "Holiday" }), "albums");
     await f.settled();
     f.controller.focusContent();
 

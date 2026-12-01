@@ -5,10 +5,16 @@ import type { Album } from "../domain/album";
 import { AppError } from "../errors/app-error";
 import { remoteKeys } from "../platform/tizen/keys";
 import { byId, loadAppMarkup, pressKey } from "../test/app-markup";
+import { testAlbum } from "../test/album";
 import { mountAlbumsScreen, type AlbumsScreenController } from "./albums-screen";
 
 function album(index: number, thumbnailAssetId: string | null = null): Album {
-  return { assetCount: index + 1, id: `album-${index}`, name: `Album ${index}`, thumbnailAssetId };
+  return testAlbum({
+    assetCount: index + 1,
+    id: `album-${index}`,
+    name: `Album ${index}`,
+    thumbnailAssetId
+  });
 }
 
 let screen: AlbumsScreenController | null = null;

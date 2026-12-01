@@ -4,6 +4,7 @@ import type { AlbumService } from "../app/album-service";
 import type { AlbumAsset, AlbumAssetPage, SortOrder, TimelineBucket } from "../domain/album";
 import { defaultAppSettings, type AppSettings } from "../domain/app-settings";
 import { TestDocument } from "../test/document";
+import { testAlbum } from "../test/album";
 import { mountAlbumDetailScreen } from "./album-detail-screen";
 import type { CollectionFeed } from "./collection/collection-model";
 
@@ -149,7 +150,7 @@ describe("collection sort order", () => {
 
   it("reverses an album for the session only, starting from Immich's order", async () => {
     const f = (active = fixture());
-    const album = { assetCount: 8, id: "album", name: "Holiday", thumbnailAssetId: null };
+    const album = testAlbum({ assetCount: 8, id: "album", name: "Holiday" });
     f.controller.show(album, "albums");
     await f.settled();
     f.controller.focusContent();
