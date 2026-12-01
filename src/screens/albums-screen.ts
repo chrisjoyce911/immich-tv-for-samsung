@@ -9,10 +9,18 @@ import {
   sortAlbums,
   type AlbumSortOrder
 } from "../domain/album-sort";
+import {
+  albumShowFilters,
+  filterAlbums,
+  isAlbumFilterActive,
+  normalizeAlbumShowFilter,
+  type AlbumShowFilter
+} from "../domain/album-filter";
 import { isAlbumPinned, orderPinnedAlbumsFirst } from "../domain/album-pins";
 import { toUserMessage } from "../errors/app-error";
 import { getNextGridIndex, isGridRowEnd, type GridDirection } from "../navigation/grid-navigation";
 import { getKeyCode, readChannelDirection, remoteKeys } from "../platform/tizen/keys";
+import { albumShowLabels, formatNoAlbumsMatch } from "../presentation/album-filter-labels";
 import { albumSortLabels } from "../presentation/album-sort-labels";
 import {
   calculateRenderedAssetWindow,
@@ -36,11 +44,16 @@ import {
 const columnCount = 6;
 
 type AlbumsScreenElements = {
+  find: HTMLInputElement;
   grid: HTMLElement;
   root: HTMLElement;
+  show: HTMLButtonElement;
   sort: HTMLButtonElement;
   status: HTMLElement;
 };
+
+// Keys a TV's on-screen keyboard sends when it closes: Done and Cancel.
+const keyboardDoneKeyCodes = [65376, 65385];
 
 // Where the Albums screen keeps its sort order between visits (the TV's app
 // settings).
@@ -62,12 +75,17 @@ type AlbumsScreenOptions = {
 type AlbumsScreenState = {
   // A refresh asked for while Albums was hidden; it runs on the next show.
   refreshPending: boolean;
-  // The albums in the chosen order, as the grid shows them.
+  // The albums as the grid shows them: filtered, pinned first, then in the
+  // chosen order.
   albums: Album[];
   // The albums as Immich listed them, kept to sort again.
   loadedAlbums: Album[];
   sortOrder: AlbumSortOrder;
   pinnedIds: string[];
+  // Text to find in names and descriptions, and which albums to show. Both
+  // last while the app runs.
+  query: string;
+  showFilter: AlbumShowFilter;
   contentFocusRequested: boolean;
   focusedIndex: number;
   hasLoaded: boolean;
@@ -96,6 +114,8 @@ export function mountAlbumsScreen(options: AlbumsScreenOptions): AlbumsScreenCon
     loadedAlbums: [],
     sortOrder: normalizeAlbumSortOrder(options.sortStore?.load() ?? defaultAlbumSortOrder),
     pinnedIds: [],
+    query: "",
+    showFilter: "all",
     contentFocusRequested: false,
     focusedIndex: 0,
     hasLoaded: false,
@@ -121,12 +141,35 @@ export function mountAlbumsScreen(options: AlbumsScreenOptions): AlbumsScreenCon
 
   sort.setValue(state.sortOrder);
 
+  // The Show drop-down: all albums, pinned or shared ones.
+  const show = mountSettingsDropdown({
+    control: elements.show,
+    name: "Show",
+    onChange() {
+      state.showFilter = normalizeAlbumShowFilter(show.value());
+      applyFilter(elements, options, state);
+    },
+    options: albumShowFilters.map((filter) => ({ label: albumShowLabels[filter], value: filter }))
+  });
+
+  show.setValue(state.showFilter);
+  stopFindEntry(documentRef, elements.find);
+
+  const handleFindInput = () => {
+    state.query = elements.find.value;
+    applyFilter(elements, options, state);
+  };
+  const handleFindBlur = () => {
+    stopFindEntry(documentRef, elements.find);
+  };
+  const dropdowns = { show, sort };
+
   const handleDocumentKeydown = (event: KeyboardEvent) => {
     if (elements.root.hidden) {
       return;
     }
 
-    if (handleSortKeydown(event, documentRef, elements, options, state, sort)) {
+    if (handleHeaderKeydown(event, documentRef, elements, options, state, dropdowns)) {
       return;
     }
 
@@ -150,10 +193,15 @@ export function mountAlbumsScreen(options: AlbumsScreenOptions): AlbumsScreenCon
   documentRef.addEventListener("keydown", handleDocumentKeydown);
   elements.grid.addEventListener("click", handleGridClick);
   elements.grid.addEventListener("keydown", handleGridKeydown);
+  elements.find.addEventListener("input", handleFindInput);
+  elements.find.addEventListener("blur", handleFindBlur);
 
   return {
     destroy() {
       documentRef.removeEventListener("keydown", handleDocumentKeydown);
+      elements.find.removeEventListener("input", handleFindInput);
+      elements.find.removeEventListener("blur", handleFindBlur);
+      stopFindEntry(documentRef, elements.find);
       elements.grid.removeEventListener("click", handleGridClick);
       elements.grid.removeEventListener("keydown", handleGridKeydown);
       invalidateAsyncGeneration(state);
@@ -170,6 +218,12 @@ export function mountAlbumsScreen(options: AlbumsScreenOptions): AlbumsScreenCon
         return;
       }
 
+      // Albums loaded but all filtered out: focus goes to Find, to change it.
+      if (state.loadedAlbums.length > 0) {
+        focusWithoutPageScroll(elements.find);
+        return;
+      }
+
       // Still loading: hold focus on the screen until the first album can
       // take it. Loaded but empty: focus stays with the left rail.
       if (state.loading) {
@@ -180,6 +234,8 @@ export function mountAlbumsScreen(options: AlbumsScreenOptions): AlbumsScreenCon
     },
     hide() {
       sort.close();
+      show.close();
+      stopFindEntry(documentRef, elements.find);
       invalidateAsyncGeneration(state);
       state.loading = false;
       elements.root.hidden = true;
@@ -204,7 +260,7 @@ export function mountAlbumsScreen(options: AlbumsScreenOptions): AlbumsScreenCon
         return;
       }
 
-      if (state.albums.length > 0) {
+      if (state.loadedAlbums.length > 0) {
         applyPins(options, state);
         renderAlbums(elements, options, state, state.loadGeneration, state.contentFocusRequested);
         return;
@@ -227,8 +283,10 @@ export function mountAlbumsScreen(options: AlbumsScreenOptions): AlbumsScreenCon
 
 function readElements(documentRef: Document): AlbumsScreenElements {
   return {
+    find: requireElement<HTMLInputElement>(documentRef, "albums-find"),
     grid: requireElement(documentRef, "albums-grid"),
     root: requireElement(documentRef, "albums-screen"),
+    show: requireElement<HTMLButtonElement>(documentRef, "albums-show"),
     sort: requireElement<HTMLButtonElement>(documentRef, "albums-sort"),
     status: requireElement(documentRef, "albums-status")
   };
@@ -303,6 +361,17 @@ function renderAlbums(
   generation: number,
   shouldFocus = true
 ): void {
+  if (state.albums.length === 0 && state.loadedAlbums.length > 0) {
+    // The filter left nothing: say so, and keep focus where it is (usually
+    // Find, while typing).
+    elements.grid.textContent = "";
+    setStatus(elements, formatNoAlbumsMatch({ query: state.query, show: state.showFilter }));
+    if (shouldFocus) {
+      focusWithoutPageScroll(elements.find);
+    }
+    return;
+  }
+
   if (state.albums.length === 0) {
     elements.grid.textContent = "";
     const status = getAlbumStatus(state.albums);
@@ -314,7 +383,11 @@ function renderAlbums(
 
   const status = getAlbumStatus(state.albums);
 
-  setStatus(elements, status.message, status.state);
+  if (isAlbumFilterActive({ query: state.query, show: state.showFilter })) {
+    setStatus(elements, `${state.albums.length} of ${state.loadedAlbums.length} albums`, "success");
+  } else {
+    setStatus(elements, status.message, status.state);
+  }
   renderAlbumWindow(elements, state);
   if (shouldFocus) {
     focusCurrentAlbum(elements, state);
@@ -329,7 +402,7 @@ function applyPins(options: AlbumsScreenOptions, state: AlbumsScreenState): void
   const focusedId = state.albums[state.focusedIndex]?.id;
 
   state.pinnedIds = pinnedIds;
-  state.albums = orderPinnedAlbumsFirst(sortAlbums(state.loadedAlbums, state.sortOrder), pinnedIds);
+  arrangeAlbums(state);
 
   const focusedIndex = focusedId ? findAlbumIndex(state.albums, focusedId) : -1;
 
@@ -337,6 +410,32 @@ function applyPins(options: AlbumsScreenOptions, state: AlbumsScreenState): void
     state.focusedIndex = focusedIndex;
     state.preferredColumn = focusedIndex % columnCount;
   }
+}
+
+// The albums the grid shows: the filter's, pinned first, in the chosen order.
+function arrangeAlbums(state: AlbumsScreenState): void {
+  state.albums = filterAlbums(
+    orderPinnedAlbumsFirst(sortAlbums(state.loadedAlbums, state.sortOrder), state.pinnedIds),
+    { pinnedIds: state.pinnedIds, query: state.query, show: state.showFilter }
+  );
+}
+
+// Applies a changed Find text or Show choice from the first album, leaving
+// focus where it is.
+function applyFilter(
+  elements: AlbumsScreenElements,
+  options: AlbumsScreenOptions,
+  state: AlbumsScreenState
+): void {
+  if (!state.hasLoaded) {
+    return;
+  }
+
+  arrangeAlbums(state);
+  state.focusedIndex = 0;
+  state.preferredColumn = 0;
+  elements.grid.scrollTop = 0;
+  renderAlbums(elements, options, state, state.loadGeneration, false);
 }
 
 function findAlbumIndex(albums: Album[], albumId: string): number {
@@ -471,7 +570,7 @@ function applySortOrder(
 
   state.sortOrder = order;
   options.sortStore?.save(order);
-  state.albums = orderPinnedAlbumsFirst(sortAlbums(state.loadedAlbums, order), state.pinnedIds);
+  arrangeAlbums(state);
   state.focusedIndex = 0;
   state.preferredColumn = 0;
 
@@ -482,32 +581,69 @@ function applySortOrder(
   }
 }
 
-// Keys for the Sort control: an open list takes every key (Back closes it
-// unchanged); on the closed control OK opens it, Down returns to the first
-// row, and Left or Back go to the rail. Returns true when it used the key.
-function handleSortKeydown(
+// Keys for the controls above the grid, left to right: Find, Show and
+// Sort. An open list takes every key (Back closes it unchanged). Left and
+// Right move between the controls, Left from Find reaches the rail, and Down
+// returns to the first row. OK on Find turns on typing, so the TV keyboard
+// only opens on request (as in Settings); OK, Back or the keyboard's Done
+// turns it off again, keeping the text. Back on Find clears its text, then
+// goes to the rail. Returns true when it used the key.
+function handleHeaderKeydown(
   event: KeyboardEvent,
   documentRef: Document,
   elements: AlbumsScreenElements,
   options: AlbumsScreenOptions,
   state: AlbumsScreenState,
-  sort: SettingsDropdown
+  dropdowns: { show: SettingsDropdown; sort: SettingsDropdown }
 ): boolean {
   const keyCode = getKeyCode(event);
+  const openDropdown = dropdowns.show.isOpen()
+    ? dropdowns.show
+    : dropdowns.sort.isOpen()
+      ? dropdowns.sort
+      : null;
 
-  if (sort.isOpen()) {
+  if (openDropdown) {
     event.preventDefault();
-    sort.handleKey(keyCode);
+    openDropdown.handleKey(keyCode);
     return true;
   }
 
-  if (documentRef.activeElement !== elements.sort) {
+  const controls: HTMLElement[] = [elements.find, elements.show, elements.sort];
+  const position = controls.indexOf(documentRef.activeElement as HTMLElement);
+
+  if (position === -1) {
     return false;
+  }
+
+  if (position === 0 && elements.find.hasAttribute("data-editing")) {
+    if (
+      keyCode === remoteKeys.enter ||
+      keyCode === remoteKeys.back ||
+      keyboardDoneKeyCodes.indexOf(keyCode) !== -1
+    ) {
+      event.preventDefault();
+      stopFindEntry(documentRef, elements.find);
+      return true;
+    }
+
+    // Typing and moving along the text stay with the field.
+    if (keyCode !== remoteKeys.up && keyCode !== remoteKeys.down) {
+      return true;
+    }
+
+    stopFindEntry(documentRef, elements.find);
   }
 
   if (keyCode === remoteKeys.enter) {
     event.preventDefault();
-    sort.open();
+
+    if (position === 0) {
+      startFindEntry(documentRef, elements.find);
+    } else {
+      (position === 1 ? dropdowns.show : dropdowns.sort).open();
+    }
+
     return true;
   }
 
@@ -524,18 +660,66 @@ function handleSortKeydown(
     return true;
   }
 
-  if (keyCode === remoteKeys.left || keyCode === remoteKeys.back) {
+  if (keyCode === remoteKeys.left) {
     event.preventDefault();
-    options.onReturnToShell?.();
+
+    if (position > 0) {
+      focusWithoutPageScroll(controls[position - 1]!);
+    } else {
+      options.onReturnToShell?.();
+    }
+
     return true;
   }
 
-  if (keyCode === remoteKeys.up || keyCode === remoteKeys.right) {
+  if (keyCode === remoteKeys.right) {
+    event.preventDefault();
+
+    if (position < controls.length - 1) {
+      focusWithoutPageScroll(controls[position + 1]!);
+    }
+
+    return true;
+  }
+
+  if (keyCode === remoteKeys.back) {
+    event.preventDefault();
+
+    if (position === 0 && elements.find.value) {
+      elements.find.value = "";
+      state.query = "";
+      applyFilter(elements, options, state);
+    } else {
+      options.onReturnToShell?.();
+    }
+
+    return true;
+  }
+
+  if (keyCode === remoteKeys.up) {
     event.preventDefault();
     return true;
   }
 
   return false;
+}
+
+// Typing into Find: the field takes text and the page is held at its full
+// size while the TV keyboard covers part of it (as in Settings).
+function startFindEntry(documentRef: Document, input: HTMLInputElement): void {
+  input.readOnly = false;
+  input.setAttribute("inputmode", "text");
+  input.setAttribute("data-editing", "true");
+  documentRef.documentElement.classList.add("text-entry-active");
+  documentRef.body.classList.add("text-entry-active");
+}
+
+function stopFindEntry(documentRef: Document, input: HTMLInputElement): void {
+  input.readOnly = true;
+  input.setAttribute("inputmode", "none");
+  input.removeAttribute("data-editing");
+  documentRef.documentElement.classList.remove("text-entry-active");
+  documentRef.body.classList.remove("text-entry-active");
 }
 
 function handleKeydown(

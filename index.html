@@ -151,6 +151,20 @@
             <h1 id="albums-title" class="screen-heading-subtle">Albums</h1>
           </div>
           <div class="header-actions" role="group" aria-label="Album controls">
+            <input
+              id="albums-find"
+              class="focusable albums-find"
+              type="text"
+              inputmode="none"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Find albums"
+              aria-label="Find albums by name or description"
+              readonly
+            >
+            <div class="dropdown-field albums-show-field">
+              <button id="albums-show" class="focusable dropdown-control" type="button" data-value="all"></button>
+            </div>
             <div class="dropdown-field albums-sort-field">
               <button id="albums-sort" class="focusable dropdown-control" type="button" data-value="newest"></button>
             </div>
