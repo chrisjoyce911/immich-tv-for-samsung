@@ -3373,6 +3373,10 @@ h2.phone-pairing-title {
 
 /* The pairing QR code: black on white in every theme, like the Support Us
    code (scripts/contrast-rules.mjs lists both rules as media-only). */
+.pairing-qr-tile {
+  line-height: 0;
+}
+
 .pairing-qr {
   display: block;
   width: 360px;

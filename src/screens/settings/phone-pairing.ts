@@ -7,7 +7,7 @@ import { requireElement } from "./settings-section";
 // the connection fields, and waits for the phone. The key it receives goes
 // into the API key field, for Test connection and Save as usual.
 
-export type PairedAccount = { apiKey: string; userName: string };
+export type PairedAccount = { apiKey: string; serverUrl: string; userName: string };
 
 export type PhonePairing = {
   close(): void;
@@ -43,6 +43,7 @@ export function createPhonePairing(options: PhonePairingOptions): PhonePairing {
   const code = requireElement(documentRef, "phone-pairing-code");
   const status = requireElement(documentRef, "phone-pairing-status");
   const qr = requireElement(documentRef, "phone-pairing-qr");
+  const qrImage = qr.querySelector("svg");
   const restartButton = requireElement<HTMLButtonElement>(documentRef, "phone-pairing-restart");
   const cancelButton = requireElement<HTMLButtonElement>(documentRef, "phone-pairing-cancel");
   const setTimer = options.setTimer ?? ((callback, ms) => window.setTimeout(callback, ms));
@@ -128,8 +129,9 @@ export function createPhonePairing(options: PhonePairingOptions): PhonePairing {
         .split("#")[0]!
         .replace(/^https?:\/\//, "")
         .replace(/\/$/, "");
-      qr.setAttribute("viewBox", `0 0 ${qrPath.size} ${qrPath.size}`);
-      qr.querySelector("path")?.setAttribute("d", qrPath.path);
+      // The tile is a <div>: Chromium 63 has no hidden property on SVG.
+      qrImage?.setAttribute("viewBox", `0 0 ${qrPath.size} ${qrPath.size}`);
+      qrImage?.querySelector("path")?.setAttribute("d", qrPath.path);
       qr.hidden = false;
       setStatus("Waiting for your phone…");
       schedule(current, serviceUrl, pairing.pollSecret, pairing.pollIntervalMs, 0);
@@ -171,7 +173,11 @@ export function createPhonePairing(options: PhonePairingOptions): PhonePairing {
         schedule(current, serviceUrl, pollSecret, intervalMs, 0);
       } else if (result.status === "approved") {
         close();
-        options.onPaired({ apiKey: result.apiKey, userName: result.userName });
+        options.onPaired({
+          apiKey: result.apiKey,
+          serverUrl: result.serverUrl,
+          userName: result.userName
+        });
       } else {
         code.textContent = "";
         qr.hidden = true;

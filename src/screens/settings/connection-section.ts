@@ -14,6 +14,7 @@ export type ConnectionSection = SettingsSection & {
   readConnection(): ConnectionSettings;
   // Puts a key received from pairing into the API key field.
   setApiKey(apiKey: string): void;
+  setServerUrl(serverUrl: string): void;
   // Shows a message in the Connection section's status line.
   showStatus(message: string, state?: string): void;
   // Shows a saved connection, whose server URL may have been normalised.
@@ -103,6 +104,9 @@ export function createConnectionSection(
     readConnection,
     setApiKey(apiKey) {
       apiKeyInput.value = apiKey;
+    },
+    setServerUrl(serverUrl) {
+      serverUrlInput.value = serverUrl;
     },
     showStatus: setStatus,
     showAppSettings() {

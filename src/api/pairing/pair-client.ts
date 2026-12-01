@@ -14,7 +14,7 @@ export type StartedPairing = {
 
 export type PairingCheck =
   | { status: "waiting" }
-  | { apiKey: string; status: "approved"; userName: string }
+  | { apiKey: string; serverUrl: string; status: "approved"; userName: string }
   | { status: "expired" };
 
 export type PairClient = {
@@ -29,27 +29,39 @@ type PairClientOptions = {
   timeoutMs?: number;
 };
 
-// Where a pairing service may be: at /tv-pair on the server's own address
-// (a reverse proxy routes it), or on port 2284 of the same host (no proxy).
-export function readPairServiceCandidates(serverUrl: string): string[] {
-  const base = serverUrl
+// Where a pairing service may be, for a server address as typed: at
+// /tv-pair on the server's own address (a reverse proxy routes it), then on
+// port 2284 of the same host (no proxy). An address typed without
+// http:// or https://, such as photos.example.com, is tried as https://,
+// then http://.
+export function readPairServiceCandidates(serverInput: string): string[] {
+  const typed = serverInput
     .trim()
     .replace(/\/+$/, "")
     .replace(/\/api$/i, "");
-  const candidates = [`${base}/tv-pair`];
-
-  try {
-    const url = new URL(base);
-    const sidePort = `http://${url.hostname}:2284/tv-pair`;
-
-    if (candidates.indexOf(sidePort) === -1) {
-      candidates.push(sidePort);
+  const bases = hasScheme(typed) ? [typed] : [`https://${typed}`, `http://${typed}`];
+  const candidates: string[] = [];
+  const add = (candidate: string) => {
+    if (candidates.indexOf(candidate) === -1) {
+      candidates.push(candidate);
     }
-  } catch {
-    // Not an address; only the first candidate, which will simply fail.
-  }
+  };
+
+  bases.forEach((base) => add(`${base}/tv-pair`));
+  bases.forEach((base) => {
+    try {
+      add(`http://${new URL(base).hostname}:2284/tv-pair`);
+    } catch {
+      // Not an address; the requests above will simply fail.
+    }
+  });
 
   return candidates;
+}
+
+// Whether a typed server address starts with http:// or https://.
+export function hasScheme(serverInput: string): boolean {
+  return /^https?:\/\//i.test(serverInput.trim());
 }
 
 export function createPairClient(options: PairClientOptions = {}): PairClient {
@@ -124,6 +136,9 @@ export function createPairClient(options: PairClientOptions = {}): PairClient {
       ) {
         return {
           apiKey: body.apiKey,
+          // Immich's address as the service knows it, such as
+          // https://photos.example.com.
+          serverUrl: typeof body.serverUrl === "string" ? body.serverUrl : "",
           status: "approved",
           userName: typeof body.userName === "string" ? body.userName : ""
         };

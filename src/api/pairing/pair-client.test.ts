@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createPairClient, readPairServiceCandidates } from "./pair-client";
+import { createPairClient, hasScheme, readPairServiceCandidates } from "./pair-client";
 
 function reply(status: number, body: unknown) {
   return Promise.resolve(new Response(JSON.stringify(body), { status }));
@@ -15,6 +15,16 @@ describe("pairing service client", () => {
       "http://192.168.1.10:2283/tv-pair",
       "http://192.168.1.10:2284/tv-pair"
     ]);
+  });
+
+  it("tries an address typed without a scheme as https://, then http://", () => {
+    expect(readPairServiceCandidates("photos.example")).toEqual([
+      "https://photos.example/tv-pair",
+      "http://photos.example/tv-pair",
+      "http://photos.example:2284/tv-pair"
+    ]);
+    expect(hasScheme("photos.example")).toBe(false);
+    expect(hasScheme("HTTPS://photos.example")).toBe(true);
   });
 
   it("finds the service where it answers as itself", async () => {
@@ -93,6 +103,7 @@ describe("pairing service client", () => {
     expect(await client.poll(service, "secret")).toEqual({ status: "waiting" });
     expect(await client.poll(service, "secret")).toEqual({
       apiKey: "key",
+      serverUrl: "https://photos.example",
       status: "approved",
       userName: "Sam"
     });

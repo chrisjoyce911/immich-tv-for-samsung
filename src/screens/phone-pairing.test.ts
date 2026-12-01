@@ -68,7 +68,12 @@ describe("Pair with phone", () => {
     const poll = vi
       .fn<PairClient["poll"]>()
       .mockResolvedValueOnce({ status: "waiting" })
-      .mockResolvedValueOnce({ apiKey: "paired-key", status: "approved", userName: "Sam" });
+      .mockResolvedValueOnce({
+        apiKey: "paired-key",
+        serverUrl: "https://photos.example",
+        status: "approved",
+        userName: "Sam"
+      });
     const { pairClient, service } = mount({ poll });
 
     openPairing();
@@ -80,7 +85,13 @@ describe("Pair with phone", () => {
     expect(pairClient.find).toHaveBeenCalledWith("https://photos.example");
     expect(pairClient.start).toHaveBeenCalledWith("https://photos.example/tv-pair", "Samsung TV");
     expect(byId("phone-pairing-address").textContent).toBe("photos.example/tv-pair");
-    expect(byId("phone-pairing-qr").hidden).toBe(false);
+    // An attribute check, as Chromium 63 sees it: the tile is a <div>, since
+    // SVG elements there have no hidden property.
+    expect(byId("phone-pairing-qr").hasAttribute("hidden")).toBe(false);
+    expect(byId("phone-pairing-qr").tagName).toBe("DIV");
+    expect(byId("phone-pairing-qr").querySelector("svg")?.getAttribute("viewBox")).toBe(
+      "0 0 41 41"
+    );
     expect(byId("phone-pairing-qr").querySelector("path")?.getAttribute("d")).toMatch(/^M\d/);
     expect(status()).toBe("Waiting for your phone…");
 
@@ -102,6 +113,24 @@ describe("Pair with phone", () => {
     // Nothing polls after pairing.
     await vi.advanceTimersByTimeAsync(10000);
     expect(poll).toHaveBeenCalledTimes(2);
+  });
+
+  it("pairs from just the address, filling in the server Immich is known by", async () => {
+    const poll = vi.fn<PairClient["poll"]>().mockResolvedValue({
+      apiKey: "paired-key",
+      serverUrl: "https://photos.example",
+      status: "approved",
+      userName: "Sam"
+    });
+    const { pairClient } = mount({ poll }, "photos.example");
+
+    openPairing();
+    await vi.waitFor(() => expect(pairClient.find).toHaveBeenCalledWith("photos.example"));
+    await vi.waitFor(() => expect(byId("phone-pairing-code").textContent).toBe("K7QM-4XDP"));
+    await vi.advanceTimersByTimeAsync(2000);
+
+    expect(byId<HTMLInputElement>("server-url").value).toBe("https://photos.example");
+    expect(byId<HTMLInputElement>("api-key").value).toBe("paired-key");
   });
 
   it("explains when the server has no pairing service", async () => {

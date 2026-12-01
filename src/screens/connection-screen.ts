@@ -6,7 +6,7 @@ import type { ConnectionService } from "../app/connection-service";
 import type { AppSettingsStore } from "../storage/app-settings-store";
 import { createConnectionSection } from "./settings/connection-section";
 import { createPhonePairing, type PhonePairing } from "./settings/phone-pairing";
-import { createPairClient, type PairClient } from "../api/pairing/pair-client";
+import { createPairClient, hasScheme, type PairClient } from "../api/pairing/pair-client";
 import { normalizeServerUrl } from "../utils/url";
 import type { AmbientSettings } from "../domain/ambient";
 import { readEffectiveAmbientSettings, type AppSettings } from "../domain/app-settings";
@@ -114,6 +114,11 @@ export function mountConnectionScreen(
     deviceName: "Samsung TV",
     documentRef,
     onPaired(account) {
+      // An address typed without https:// takes the one Immich is known by.
+      if (!hasScheme(connection.readConnection().serverUrl) && account.serverUrl) {
+        connection.setServerUrl(account.serverUrl);
+      }
+
       connection.setApiKey(account.apiKey);
       updateDirtyStatus();
       elements.settingsSaveButton.focus();
@@ -314,7 +319,8 @@ export function mountConnectionScreen(
     if (action === "pair-with-phone") {
       const serverUrl = normalizeServerUrl(connection.readConnection().serverUrl);
 
-      if (!/^https?:\/\/[^/]/i.test(serverUrl)) {
+      // Just the address will do, such as photos.example.com.
+      if (!serverUrl || /\s/.test(serverUrl)) {
         connection.showStatus("Enter your Immich server address first, then pair.", "error");
         return;
       }
