@@ -2980,6 +2980,17 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
   margin-top: 8px;
 }
 
+/* The Albums screen's Sort sits at the header's right, so its list opens
+   leftwards to stay on screen. */
+.albums-sort-field .focusable.dropdown-control {
+  min-width: 300px;
+}
+
+.albums-sort-field .dropdown-list {
+  right: 0;
+  left: auto;
+}
+
 .dropdown-list .focusable.dropdown-option {
   display: block;
   width: 100%;

@@ -266,7 +266,13 @@ export function composeApplication(dependencies: ApplicationDependencies): Appli
     onReturnToShell() {
       shell.focusActiveDestinationNav();
     },
-    service: albumService
+    service: albumService,
+    sortStore: {
+      load: () => settingsStore.load().albumSort,
+      save: (albumSort) => {
+        settingsStore.save({ ...settingsStore.load(), albumSort });
+      }
+    }
   });
   const collectionScreen = mountAlbumDetailScreen({
     documentRef,
