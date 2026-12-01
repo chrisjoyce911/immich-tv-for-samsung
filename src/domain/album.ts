@@ -1,8 +1,21 @@
 export type Album = {
   assetCount: number;
+  // The newest time Immich changed one of the album's assets, or null when
+  // Immich doesn't say (ISO date-time).
+  assetsUpdatedAt: string | null;
+  // The album's own description in Immich, or "" when it has none.
+  description: string;
+  // The local calendar dates of the album's newest and oldest photos
+  // ("2024-03-05"), or null for an empty album.
+  endDate: string | null;
   id: string;
   name: string;
+  // The album is shared with other Immich users.
+  shared: boolean;
+  startDate: string | null;
   thumbnailAssetId: string | null;
+  // When Immich last changed the album itself (ISO date-time), or null.
+  updatedAt: string | null;
 };
 
 // The order a collection lists its assets in, by capture date.

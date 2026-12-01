@@ -5,6 +5,7 @@ import type { Memory } from "../domain/home";
 import type { AlbumAsset, AlbumAssetPageToken } from "../domain/album";
 import type { CollectionFeed } from "./collection/collection-model";
 import { TestDocument } from "../test/document";
+import { testAlbum } from "../test/album";
 import { mountAlbumDetailScreen } from "./album-detail-screen";
 import { AppError } from "../errors/app-error";
 
@@ -93,7 +94,7 @@ function fixture() {
 }
 
 describe("Home collection summary", () => {
-  const album = { id: "album", name: "Album", assetCount: 0, thumbnailAssetId: null };
+  const album = testAlbum({ id: "album", name: "Album", assetCount: 0 });
 
   it.each(["albums", "home"] as const)(
     "has no Back control, and the Back key returns to its %s parent",
@@ -616,10 +617,7 @@ describe("Album paging recovery", () => {
       documentRef.dispatchEvent(event);
     };
 
-    controller.show(
-      { id: "album", name: "Album", assetCount: 12, thumbnailAssetId: null },
-      "albums"
-    );
+    controller.show(testAlbum({ id: "album", name: "Album", assetCount: 12 }), "albums");
     await vi.waitFor(() =>
       expect(documentRef.activeElement?.getAttribute("data-asset-index")).toBe("0")
     );

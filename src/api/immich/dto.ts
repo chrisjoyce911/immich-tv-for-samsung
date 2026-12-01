@@ -6,7 +6,15 @@ export type AlbumResponseDto = {
   albumName: string;
   albumThumbnailAssetId?: string | null;
   assetCount?: number | null;
+  description?: string | null;
+  // Local calendar dates sent as UTC midnight; absent for an empty album.
+  endDate?: string | null;
   id: string;
+  // Immich marks this as used only by its mobile app, so it may go away.
+  lastModifiedAssetTimestamp?: string | null;
+  shared?: boolean | null;
+  startDate?: string | null;
+  updatedAt?: string | null;
 };
 
 export type AlbumDetailResponseDto = AlbumResponseDto & {

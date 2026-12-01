@@ -17,6 +17,16 @@ function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
   });
 }
 
+// What an album maps to when Immich sends none of its optional extras.
+const noAlbumExtras = {
+  assetsUpdatedAt: null,
+  description: "",
+  endDate: null,
+  shared: false,
+  startDate: null,
+  updatedAt: null
+};
+
 describe("Immich client", () => {
   it("revalidates an individual history asset through the authenticated asset endpoint", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
@@ -149,6 +159,7 @@ describe("Immich client", () => {
 
     await expect(client.getAlbums()).resolves.toEqual([
       {
+        ...noAlbumExtras,
         assetCount: 12,
         id: "album-id",
         name: "Summer",
@@ -165,6 +176,91 @@ describe("Immich client", () => {
     });
   });
 
+  it("maps an album's dates, description and sharing", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse([
+        {
+          albumName: "Summer",
+          albumThumbnailAssetId: "cover-id",
+          assetCount: 312,
+          description: "  The beach house  ",
+          endDate: "2024-06-30T00:00:00.000Z",
+          id: "album-id",
+          lastModifiedAssetTimestamp: "2026-11-29T09:43:48.013Z",
+          shared: true,
+          startDate: "2024-03-01T00:00:00.000Z",
+          updatedAt: "2026-11-30T01:02:03.000Z"
+        }
+      ])
+    );
+    const client = createImmichClient({ fetchImpl, settings });
+
+    await expect(client.getAlbums()).resolves.toEqual([
+      {
+        assetCount: 312,
+        assetsUpdatedAt: "2026-11-29T09:43:48.013Z",
+        description: "The beach house",
+        // The local dates as sent, not moved by the TV's time zone.
+        endDate: "2024-06-30",
+        id: "album-id",
+        name: "Summer",
+        shared: true,
+        startDate: "2024-03-01",
+        thumbnailAssetId: "cover-id",
+        updatedAt: "2026-11-30T01:02:03.000Z"
+      }
+    ]);
+  });
+
+  it("keeps the album list when an album's extras are missing or unexpected", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse([
+        {
+          albumName: "Odd",
+          albumThumbnailAssetId: null,
+          assetCount: 0,
+          description: null,
+          endDate: "2024-13-01T00:00:00.000Z",
+          id: "odd-album",
+          lastModifiedAssetTimestamp: "not a date",
+          shared: "yes",
+          startDate: 20240301,
+          updatedAt: null
+        },
+        { albumName: "Plain", albumThumbnailAssetId: null, assetCount: 1, id: "plain-album" }
+      ])
+    );
+    const client = createImmichClient({ fetchImpl, settings });
+
+    await expect(client.getAlbums()).resolves.toEqual([
+      { ...noAlbumExtras, assetCount: 0, id: "odd-album", name: "Odd", thumbnailAssetId: null },
+      { ...noAlbumExtras, assetCount: 1, id: "plain-album", name: "Plain", thumbnailAssetId: null }
+    ]);
+  });
+
+  it("maps the same extras on an album's detail", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse({
+        albumName: "Summer",
+        assetCount: 2,
+        description: "Beach",
+        endDate: "2024-06-30T00:00:00.000Z",
+        id: "album-id",
+        order: "desc",
+        shared: false,
+        startDate: "2024-03-01T00:00:00.000Z"
+      })
+    );
+    const client = createImmichClient({ fetchImpl, settings });
+
+    await expect(client.getAlbumDetail("album-id")).resolves.toMatchObject({
+      description: "Beach",
+      endDate: "2024-06-30",
+      shared: false,
+      startDate: "2024-03-01"
+    });
+  });
+
   it("requests album details by ID without fetching every asset", async () => {
     const fetchImpl = vi.fn().mockResolvedValueOnce(
       jsonResponse({
@@ -178,6 +274,7 @@ describe("Immich client", () => {
     const client = createImmichClient({ fetchImpl, settings });
 
     await expect(client.getAlbumDetail("album-id")).resolves.toEqual({
+      ...noAlbumExtras,
       assetCount: 2,
       id: "album-id",
       name: "Summer",
@@ -1279,6 +1376,7 @@ describe("Immich client", () => {
     const client = createImmichClient({ fetchImpl, settings });
 
     await expect(client.getAlbumDetail("album-id")).resolves.toEqual({
+      ...noAlbumExtras,
       assetCount: 2,
       id: "album-id",
       name: "Direct assets",
