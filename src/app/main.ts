@@ -5,6 +5,7 @@ import { createAppLifecycle } from "../platform/tizen/lifecycle";
 import { createPassiveViewing } from "../platform/tizen/screensaver";
 import { createLocalAppSettingsStore } from "../storage/app-settings-store";
 import { createLocalAccountStore } from "../storage/account-store";
+import { clearStoredData } from "../storage/stored-value";
 import { createLocalViewingHistoryStore } from "../storage/viewing-history-store";
 import { showSplashSupport } from "../screens/splash-support";
 import { applyContrastTheme } from "../screens/theme";
@@ -52,6 +53,12 @@ afterNextPaint(() => {
     connectionService: createConnectionService({ fetchImpl, logger: consoleLogger, store }),
     lifecycle,
     logger: consoleLogger,
+    resetDevice() {
+      if (!clearStoredData(window.localStorage)) {
+        consoleLogger.warn("The TV refused to clear some of the app's stored data.");
+      }
+      window.location.reload();
+    },
     passiveViewing: createPassiveViewing({
       keepAwake: createKeepAwake({
         documentRef: document,

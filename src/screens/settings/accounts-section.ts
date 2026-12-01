@@ -3,11 +3,15 @@ import { requireElement, type SettingsSection } from "./settings-section";
 
 // Settings › Accounts (#17): the Immich accounts saved on this TV, the one in
 // use marked. OK on another switches to it; Add account starts a new one in
-// Connection; Remove asks for a second OK. These act at once, not on Save.
+// Connection; Remove asks for a second OK. Reset this TV clears everything
+// the app has stored (ADR 0025), also after a second OK. These act at once,
+// not on Save.
 
 export type AccountsSection = SettingsSection & {
   // Asks for a second OK before removing; true once it is confirmed.
   confirmRemove(button: HTMLElement): boolean;
+  // Asks for a second OK before resetting the TV; true once it is confirmed.
+  confirmReset(): boolean;
   render(list: AccountList): void;
   showStatus(message: string, state?: string): void;
 };
@@ -20,6 +24,12 @@ export function createAccountsSection(
   const list = requireElement(documentRef, "accounts-list");
   const addButton = requireElement<HTMLButtonElement>(documentRef, "accounts-add");
   const status = requireElement(documentRef, "accounts-status");
+  const resetButton = requireElement<HTMLButtonElement>(documentRef, "accounts-reset");
+
+  function cancelReset(): void {
+    resetButton.removeAttribute("data-confirm");
+    resetButton.textContent = "Reset this TV";
+  }
 
   function render(accounts: AccountList): void {
     list.textContent = "";
@@ -50,8 +60,20 @@ export function createAccountsSection(
           other.textContent = "Remove";
         }
       );
+      cancelReset();
       button.setAttribute("data-confirm", "true");
       button.textContent = "OK again to remove";
+      return false;
+    },
+    confirmReset() {
+      if (resetButton.getAttribute("data-confirm") === "true") {
+        return true;
+      }
+
+      render(readAccounts());
+      resetButton.setAttribute("data-confirm", "true");
+      resetButton.textContent = "OK again to reset";
+      showStatus("This removes every account and setting from this TV.", "error");
       return false;
     },
     firstControl: () => list.querySelector<HTMLElement>(".focusable") ?? addButton,
@@ -61,6 +83,7 @@ export function createAccountsSection(
     render,
     showAppSettings() {
       render(readAccounts());
+      cancelReset();
       showStatus("");
     },
     showStatus,

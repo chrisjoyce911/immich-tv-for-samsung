@@ -52,6 +52,8 @@ type ConnectionScreenOptions = {
   onAddAccount?(): void;
   onRemoveAccount?(id: string): void;
   onSwitchAccount?(id: string): void;
+  // Settings › Accounts › Reset this TV, after its second OK (ADR 0025).
+  onResetDevice?(): void;
   onBack?(options?: SettingsBackOptions): void;
   onReturnToShell?(): void;
   // Every successful Save, after the app settings are stored.
@@ -448,6 +450,14 @@ export function mountConnectionScreen(
 
     if (action === "switch-account" || action === "add-account" || action === "remove-account") {
       handleAccountAction(action);
+      return;
+    }
+
+    // Everything goes, unsaved changes included, so it needn't wait for them.
+    if (action === "reset-device") {
+      if (accountsSection?.confirmReset()) {
+        options.onResetDevice?.();
+      }
       return;
     }
 

@@ -21,7 +21,7 @@ function memoryStorage() {
   };
 }
 
-function setUp(store: AccountStore) {
+function setUp(store: AccountStore, extra: { onResetDevice?: () => void } = {}) {
   const service: ConnectionService = {
     load: vi.fn(() => store.load()),
     save: vi.fn((settings) => {
@@ -42,6 +42,7 @@ function setUp(store: AccountStore) {
     accounts: store,
     onBack: vi.fn(),
     ...callbacks,
+    ...extra,
     service,
     settingsStore: { load: () => defaultAppSettings, save: vi.fn((settings) => settings) }
   });
@@ -169,6 +170,31 @@ describe("Settings › Accounts", () => {
       apiKey: "key-3",
       serverUrl: "https://photos.example"
     });
+  });
+
+  it("resets the TV only after a second OK, starting over when Settings is shown again", () => {
+    const resetDevice = vi.fn();
+    const store = twoAccounts();
+    setUp(store, { onResetDevice: resetDevice });
+    const reset = byId("accounts-reset");
+
+    openAccounts();
+    byId("accounts-add").focus();
+    pressKey(remoteKeys.down);
+    expect(document.activeElement).toBe(reset);
+    pressKey(remoteKeys.enter);
+    expect(resetDevice).not.toHaveBeenCalled();
+    expect(reset.textContent).toBe("OK again to reset");
+    expect(accountStatus()).toBe("This removes every account and setting from this TV.");
+
+    // Shown again, the section starts over.
+    controller!.refreshAccounts();
+    expect(reset.textContent).toBe("Reset this TV");
+
+    reset.focus();
+    pressKey(remoteKeys.enter);
+    pressKey(remoteKeys.enter);
+    expect(resetDevice).toHaveBeenCalledTimes(1);
   });
 
   it("shows the accounts again, and the new account in use, after a removal", () => {

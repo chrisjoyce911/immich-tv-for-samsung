@@ -1,5 +1,6 @@
 import type { ViewingHistoryEntry } from "../domain/viewing-history";
 import type { KeyValueStorage } from "./connection-settings-store";
+import { readStoredVersion, storageKeys } from "./stored-value";
 
 export type ViewingHistoryStore = {
   load(scope: string): ViewingHistoryEntry[];
@@ -7,7 +8,8 @@ export type ViewingHistoryStore = {
   remove(scope: string, assetId: string): void;
 };
 
-const storageKey = "immich-tv.viewing-history";
+const storageKey = storageKeys.viewingHistory;
+const viewingHistoryVersion = 2;
 export const viewingHistoryLimit = 50;
 // Accounts (server and user) whose history is kept, most recently used first,
 // so switching accounts (#17) doesn't lose the other's Recently Viewed.
@@ -16,6 +18,17 @@ export const viewingHistoryScopeLimit = 8;
 type StoredScope = { entries: unknown; scope: string };
 
 export function createLocalViewingHistoryStore(storage: KeyValueStorage): ViewingHistoryStore {
+  // History a newer release saved is left alone rather than replaced: it
+  // reads as empty here, and comes back when that release does (ADR 0025).
+  function isNewer(): boolean {
+    const raw = storage.getItem(storageKey);
+    if (!raw) return false;
+    try {
+      return readStoredVersion(JSON.parse(raw) as Record<string, unknown>) > viewingHistoryVersion;
+    } catch {
+      return false;
+    }
+  }
   // Version 1 kept one account's history; version 2 keeps several. A
   // version 1 file is read as version 2 with that one account.
   function readScopes(): StoredScope[] {
@@ -31,7 +44,7 @@ export function createLocalViewingHistoryStore(storage: KeyValueStorage): Viewin
       if (data.version === 1 && typeof data.scope === "string") {
         return [{ entries: data.entries, scope: data.scope }];
       }
-      if (data.version !== 2 || !Array.isArray(data.scopes)) return [];
+      if (data.version !== viewingHistoryVersion || !Array.isArray(data.scopes)) return [];
       return data.scopes.filter((item: unknown): item is StoredScope =>
         Boolean(item && typeof (item as StoredScope).scope === "string")
       );
@@ -52,6 +65,7 @@ export function createLocalViewingHistoryStore(storage: KeyValueStorage): Viewin
       .slice(0, viewingHistoryLimit);
   }
   function save(scope: string, entries: ViewingHistoryEntry[]): void {
+    if (isNewer()) return;
     const scopes = [{ entries, scope }]
       .concat(
         readScopes().filter((item) => item.scope !== scope) as {
@@ -60,7 +74,7 @@ export function createLocalViewingHistoryStore(storage: KeyValueStorage): Viewin
         }[]
       )
       .slice(0, viewingHistoryScopeLimit);
-    storage.setItem(storageKey, JSON.stringify({ version: 2, scopes }));
+    storage.setItem(storageKey, JSON.stringify({ version: viewingHistoryVersion, scopes }));
   }
   return {
     load,

@@ -3372,6 +3372,16 @@ button.focusable.account-switch {
   color: inherit;
 }
 
+/* Reset this TV (ADR 0025): set apart below the accounts. */
+.accounts-reset {
+  margin-top: 48px;
+}
+
+.accounts-reset .field-hint {
+  max-width: 900px;
+  margin: 12px 0 0;
+}
+
 /* Settings › Connection › Pair with phone (ADR 0024): the code and how to
    use it beside the QR code, in place of the connection fields. */
 .phone-pairing {

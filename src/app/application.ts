@@ -74,6 +74,9 @@ export type ApplicationDependencies = {
   logger: Logger;
   // The TV's own screensaver, held off during passive viewing (ADR 0019).
   passiveViewing: PassiveViewing;
+  // Clears everything the app stored on this TV and starts it again, as if
+  // just installed (Settings › Accounts › Reset this TV, ADR 0025).
+  resetDevice?(): void;
   settingsStore: AppSettingsStore;
   // The tip page for Settings › Support Us and the splash's support line, or
   // null (the default) for a store build (ADR 0021).
@@ -265,6 +268,7 @@ export function composeApplication(dependencies: ApplicationDependencies): Appli
       changeAccount(() => dependencies.accounts?.activate(id) ?? null);
       showHome({ bypassGuard: true });
     },
+    onResetDevice: dependencies.resetDevice,
     onBack(options) {
       shell.routeBackFromSettings(options);
     },
