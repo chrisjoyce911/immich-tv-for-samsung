@@ -1,5 +1,6 @@
 import type { Album, AlbumAsset } from "../../domain/album";
 import type { Memory, Person } from "../../domain/home";
+import { formatAlbumName } from "../../presentation/album-labels";
 import { formatPersonName } from "../../presentation/person-labels";
 import { createLivePhotoBadge, createVideoBadge } from "../grid-presentation";
 import {
@@ -376,7 +377,10 @@ export function createAlbumTile(
   tile.type = "button";
   tile.setAttribute("data-home-rail", "albums");
   tile.setAttribute("data-home-index", String(index));
-  tile.setAttribute("aria-label", `${album.name}, ${formatAssetCount(album.assetCount)}`);
+  tile.setAttribute(
+    "aria-label",
+    `${formatAlbumName(album)}, ${formatAssetCount(album.assetCount)}`
+  );
 
   const placeholder = documentRef.createElement("span");
   placeholder.className = "album-cover-placeholder";
@@ -388,7 +392,7 @@ export function createAlbumTile(
 
   const name = documentRef.createElement("span");
   name.className = "album-name";
-  name.textContent = album.name;
+  name.textContent = formatAlbumName(album);
   meta.appendChild(name);
 
   tile.appendChild(meta);

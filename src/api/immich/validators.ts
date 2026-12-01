@@ -44,7 +44,7 @@ export function isAlbumResponse(body: unknown): body is AlbumResponseDto {
 
   return (
     requiredString(album.id) &&
-    requiredString(album.albumName) &&
+    typeof album.albumName === "string" &&
     optionalNullableString(album.albumThumbnailAssetId) &&
     optionalNonNegativeNumber(album.assetCount)
   );

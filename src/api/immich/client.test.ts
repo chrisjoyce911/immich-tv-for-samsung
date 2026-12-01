@@ -1501,6 +1501,63 @@ describe("Immich client", () => {
     );
   });
 
+  it("accepts untitled albums, which Immich allows, in the album list", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse([
+        {
+          albumName: "Summer",
+          albumThumbnailAssetId: "cover-id",
+          assetCount: 12,
+          id: "named-album"
+        },
+        {
+          albumName: "",
+          albumThumbnailAssetId: null,
+          assetCount: 1,
+          id: "untitled-album"
+        }
+      ])
+    );
+    const client = createImmichClient({ fetchImpl, settings });
+
+    await expect(client.getAlbums()).resolves.toMatchObject([
+      { assetCount: 12, id: "named-album", name: "Summer", thumbnailAssetId: "cover-id" },
+      { assetCount: 1, id: "untitled-album", name: "", thumbnailAssetId: null }
+    ]);
+  });
+
+  it("accepts an untitled album's detail", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse({
+        albumName: "",
+        albumThumbnailAssetId: null,
+        assetCount: 1,
+        id: "untitled-album",
+        order: "desc"
+      })
+    );
+    const client = createImmichClient({ fetchImpl, settings });
+
+    await expect(client.getAlbumDetail("untitled-album")).resolves.toMatchObject({
+      assetCount: 1,
+      id: "untitled-album",
+      name: "",
+      order: "newest-first",
+      thumbnailAssetId: null
+    });
+  });
+
+  it("still rejects album list items without a name field", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(
+        jsonResponse([{ albumThumbnailAssetId: null, assetCount: 1, id: "album-id" }])
+      );
+    const client = createImmichClient({ fetchImpl, settings });
+
+    await expect(client.getAlbums()).rejects.toMatchObject({ kind: "invalid-response" });
+  });
+
   it("rejects malformed album responses", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       jsonResponse([

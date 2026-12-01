@@ -11,6 +11,7 @@ import type { SearchCriteria } from "../domain/search";
 import type { ViewingSource } from "../domain/viewing-history";
 import { toUserMessage } from "../errors/app-error";
 import { getKeyCode } from "../platform/tizen/keys";
+import { formatAlbumName } from "../presentation/album-labels";
 import { formatMemoryContext, formatMemoryTitle } from "../presentation/memory-labels";
 import type { AppSettingsStore } from "../storage/app-settings-store";
 import { canApplyAlbumDetail } from "./album-assets-window";
@@ -367,7 +368,7 @@ export function mountAlbumDetailScreen(
     elements.grid.hidden = false;
     timeline.hide();
     grid.clear();
-    elements.title.textContent = album.name;
+    elements.title.textContent = formatAlbumName(album);
     grid.setStatus("Loading album assets...", "pending");
     focusScreenControls();
     grid.resetThumbnails();
@@ -384,10 +385,10 @@ export function mountAlbumDetailScreen(
         kind: "album",
         order: sessionAlbumOrders[detail.id] || detail.order,
         parent,
-        title: detail.name
+        title: formatAlbumName(detail)
       };
       sortControl.render(model.source.order);
-      elements.title.textContent = detail.name;
+      elements.title.textContent = formatAlbumName(detail);
       model.total = detail.assetCount > 0 ? detail.assetCount : null;
 
       const firstAssetPage = await options.service.loadAlbumAssetsPage(

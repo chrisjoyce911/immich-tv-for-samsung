@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { emptySearchCriteria } from "../domain/search";
+import { formatAlbumName } from "./album-labels";
 import { formatTimelineBucketLabel, formatTimelineBucketYear } from "./date-labels";
 import { formatDurationLabel } from "./duration-labels";
 import { formatMemoryContext, formatMemoryTitle } from "./memory-labels";
@@ -64,6 +65,14 @@ describe("duration labels", () => {
   });
 });
 
+describe("album labels", () => {
+  it("shows an album's name, or a neutral label for an untitled album", () => {
+    expect(formatAlbumName({ name: "Summer Example" })).toBe("Summer Example");
+    expect(formatAlbumName({ name: "" })).toBe("Untitled album");
+    expect(formatAlbumName({ name: "   " })).toBe("Untitled album");
+  });
+});
+
 describe("person labels", () => {
   it("shows an assigned name, or a neutral label for an unnamed person", () => {
     expect(formatPersonName({ name: "Robin Example" })).toBe("Robin Example");
@@ -112,6 +121,7 @@ describe("search labels", () => {
     expect(formatSearchPlace({ city: null, country: "Testonia", state: null })).toBe("Testonia");
     expect(formatSearchAlbumsSummary([])).toBeNull();
     expect(formatSearchAlbumsSummary([album("Summer Example")])).toBe("Summer Example");
+    expect(formatSearchAlbumsSummary([album("")])).toBe("Untitled album");
     expect(formatSearchAlbumsSummary([album("A"), album("B")])).toBe("2 albums");
 
     expect(
