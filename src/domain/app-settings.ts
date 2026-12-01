@@ -1,4 +1,5 @@
 import type { SortOrder } from "./album";
+import { defaultAlbumSortOrder, normalizeAlbumSortOrder, type AlbumSortOrder } from "./album-sort";
 import { defaultAmbientSettings, normalizeAmbientSettings, type AmbientSettings } from "./ambient";
 import { homeRailOrder, type HomeRailVisibility } from "./home";
 
@@ -25,6 +26,8 @@ export const playbackButtonsHideOptions: PlaybackButtonsHide[] = [3, 5, 10, 15, 
 export const defaultPlaybackButtonsHide: PlaybackButtonsHide = 5;
 
 export type AppSettings = {
+  // How the Albums screen orders albums.
+  albumSort: AlbumSortOrder;
   ambient: AmbientSettings;
   autoplayVideos: boolean;
   // White text on solid dark, with stronger edges and focus (ADR 0020).
@@ -50,6 +53,7 @@ export type AppSettings = {
 export const defaultSlideshowIntervalSeconds = 8;
 
 export const defaultAppSettings: AppSettings = {
+  albumSort: defaultAlbumSortOrder,
   ambient: defaultAmbientSettings,
   autoplayVideos: false,
   highContrast: false,
@@ -67,6 +71,7 @@ export const defaultAppSettings: AppSettings = {
 
 export function normalizeAppSettings(settings: Partial<AppSettings> | null): AppSettings {
   return {
+    albumSort: normalizeAlbumSortOrder(settings?.albumSort),
     ambient: normalizeAmbientSettings(settings?.ambient),
     autoplayVideos: settings?.autoplayVideos === true,
     highContrast: settings?.highContrast === true,

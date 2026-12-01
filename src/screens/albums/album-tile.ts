@@ -1,11 +1,12 @@
 import type { Album } from "../../domain/album";
+import { formatAlbumName } from "../../presentation/album-labels";
 
 // An album as a remote-focusable square tile: its cover, or its initial
 // until the cover loads, under its name and asset count. The Albums screen
 // and Search's album picker use it.
 
 export function albumTileLabel(album: Album): string {
-  return `${album.name}, ${formatAssetCount(album.assetCount)}`;
+  return `${formatAlbumName(album)}, ${formatAssetCount(album.assetCount)}`;
 }
 
 export function createAlbumTile(documentRef: Document, album: Album): HTMLButtonElement {
@@ -24,7 +25,7 @@ export function createAlbumTile(documentRef: Document, album: Album): HTMLButton
 
   const name = documentRef.createElement("span");
   name.className = "album-name";
-  name.textContent = album.name;
+  name.textContent = formatAlbumName(album);
   meta.appendChild(name);
 
   const count = documentRef.createElement("span");

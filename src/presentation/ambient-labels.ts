@@ -1,4 +1,5 @@
 import type { AmbientSettings, AmbientSource } from "../domain/ambient";
+import { formatAlbumName } from "./album-labels";
 
 // Household-facing words for ambient mode (ADR 0019).
 
@@ -20,7 +21,7 @@ export function formatAmbientClock(date: Date): string {
 // What ambient mode is playing, for "Nothing to show from …".
 export function formatAmbientSourceName(settings: AmbientSettings): string {
   if (settings.source === "album") {
-    return settings.album ? settings.album.name : "an album (none chosen)";
+    return settings.album ? formatAlbumName(settings.album) : "an album (none chosen)";
   }
 
   return settings.source === "all" ? "all photos" : ambientSourceLabels[settings.source];

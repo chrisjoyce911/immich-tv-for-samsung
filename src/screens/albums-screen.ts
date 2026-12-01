@@ -1,8 +1,17 @@
 import type { AlbumService } from "../app/album-service";
 import type { Album } from "../domain/album";
+import {
+  albumSortOrders,
+  defaultAlbumSortOrder,
+  findAlbumGroupJump,
+  normalizeAlbumSortOrder,
+  sortAlbums,
+  type AlbumSortOrder
+} from "../domain/album-sort";
 import { toUserMessage } from "../errors/app-error";
 import { getNextGridIndex, isGridRowEnd, type GridDirection } from "../navigation/grid-navigation";
-import { getKeyCode, remoteKeys } from "../platform/tizen/keys";
+import { getKeyCode, readChannelDirection, remoteKeys } from "../platform/tizen/keys";
+import { albumSortLabels } from "../presentation/album-sort-labels";
 import {
   calculateRenderedAssetWindow,
   calculateThumbnailRetentionWindow,
@@ -14,6 +23,7 @@ import {
 import { albumTileLabel, createAlbumTile, setAlbumTileCover } from "./albums/album-tile";
 import { getAlbumStatus } from "./albums-state";
 import { createGridSpacer, focusWithoutPageScroll, scrollIntoContainer } from "./grid-presentation";
+import { mountSettingsDropdown, type SettingsDropdown } from "./settings/settings-dropdown";
 import {
   beginAsyncGeneration,
   invalidateAsyncGeneration,
@@ -26,7 +36,15 @@ const columnCount = 6;
 type AlbumsScreenElements = {
   grid: HTMLElement;
   root: HTMLElement;
+  sort: HTMLButtonElement;
   status: HTMLElement;
+};
+
+// Where the Albums screen keeps its sort order between visits (the TV's app
+// settings).
+export type AlbumSortStore = {
+  load(): AlbumSortOrder;
+  save(order: AlbumSortOrder): void;
 };
 
 type AlbumsScreenOptions = {
@@ -34,12 +52,17 @@ type AlbumsScreenOptions = {
   onOpenAlbum(album: Album): void;
   onReturnToShell?(): void;
   service: AlbumService;
+  sortStore?: AlbumSortStore;
 };
 
 type AlbumsScreenState = {
   // A refresh asked for while Albums was hidden; it runs on the next show.
   refreshPending: boolean;
+  // The albums in the chosen order, as the grid shows them.
   albums: Album[];
+  // The albums as Immich listed them, kept to sort again.
+  loadedAlbums: Album[];
+  sortOrder: AlbumSortOrder;
   contentFocusRequested: boolean;
   focusedIndex: number;
   hasLoaded: boolean;
@@ -65,6 +88,8 @@ export function mountAlbumsScreen(options: AlbumsScreenOptions): AlbumsScreenCon
   const state: AlbumsScreenState = {
     refreshPending: false,
     albums: [],
+    loadedAlbums: [],
+    sortOrder: normalizeAlbumSortOrder(options.sortStore?.load() ?? defaultAlbumSortOrder),
     contentFocusRequested: false,
     focusedIndex: 0,
     hasLoaded: false,
@@ -76,12 +101,30 @@ export function mountAlbumsScreen(options: AlbumsScreenOptions): AlbumsScreenCon
     thumbnailUrls: {}
   };
 
+  // The Sort drop-down above the grid (the app's shared drop-down). Choosing
+  // an order re-sorts the loaded albums, saves the choice, and keeps focus on
+  // the control.
+  const sort = mountSettingsDropdown({
+    control: elements.sort,
+    name: "Sort",
+    onChange() {
+      applySortOrder(normalizeAlbumSortOrder(sort.value()), elements, options, state);
+    },
+    options: albumSortOrders.map((order) => ({ label: albumSortLabels[order], value: order }))
+  });
+
+  sort.setValue(state.sortOrder);
+
   const handleDocumentKeydown = (event: KeyboardEvent) => {
     if (elements.root.hidden) {
       return;
     }
 
-    handleKeydown(event, documentRef, elements, options, state);
+    if (handleSortKeydown(event, documentRef, elements, options, state, sort)) {
+      return;
+    }
+
+    handleKeydown(event, documentRef, elements, options, state, sort);
   };
   const handleGridClick = (event: MouseEvent) => {
     if (elements.root.hidden) {
@@ -130,6 +173,7 @@ export function mountAlbumsScreen(options: AlbumsScreenOptions): AlbumsScreenCon
       }
     },
     hide() {
+      sort.close();
       invalidateAsyncGeneration(state);
       state.loading = false;
       elements.root.hidden = true;
@@ -178,6 +222,7 @@ function readElements(documentRef: Document): AlbumsScreenElements {
   return {
     grid: requireElement(documentRef, "albums-grid"),
     root: requireElement(documentRef, "albums-screen"),
+    sort: requireElement<HTMLButtonElement>(documentRef, "albums-sort"),
     status: requireElement(documentRef, "albums-status")
   };
 }
@@ -215,7 +260,8 @@ async function loadAlbums(
     }
 
     state.hasLoaded = true;
-    state.albums = albums;
+    state.loadedAlbums = albums;
+    state.albums = sortAlbums(albums, state.sortOrder);
     // Content focus requested while loading (for example from Home's See more)
     // moves to the first album, unless the user has since left the screen.
     const focusRequested =
@@ -228,6 +274,7 @@ async function loadAlbums(
     }
 
     state.hasLoaded = true;
+    state.loadedAlbums = [];
     state.albums = [];
     elements.grid.textContent = "";
     setStatus(elements, toUserMessage(error), "error");
@@ -369,12 +416,94 @@ function openAlbumFromTarget(
   return true;
 }
 
+// Sorts the loaded albums in a newly chosen order, from the first album,
+// and remembers the choice. Focus stays on the Sort control.
+function applySortOrder(
+  order: AlbumSortOrder,
+  elements: AlbumsScreenElements,
+  options: AlbumsScreenOptions,
+  state: AlbumsScreenState
+): void {
+  if (order === state.sortOrder) {
+    return;
+  }
+
+  state.sortOrder = order;
+  options.sortStore?.save(order);
+  state.albums = sortAlbums(state.loadedAlbums, order);
+  state.focusedIndex = 0;
+  state.preferredColumn = 0;
+
+  if (state.albums.length > 0) {
+    elements.grid.scrollTop = 0;
+    renderAlbumWindow(elements, state);
+    loadThumbnailsNearFocus(elements, options, state, state.loadGeneration);
+  }
+}
+
+// Keys for the Sort control: an open list takes every key (Back closes it
+// unchanged); on the closed control OK opens it, Down returns to the first
+// row, and Left or Back go to the rail. Returns true when it used the key.
+function handleSortKeydown(
+  event: KeyboardEvent,
+  documentRef: Document,
+  elements: AlbumsScreenElements,
+  options: AlbumsScreenOptions,
+  state: AlbumsScreenState,
+  sort: SettingsDropdown
+): boolean {
+  const keyCode = getKeyCode(event);
+
+  if (sort.isOpen()) {
+    event.preventDefault();
+    sort.handleKey(keyCode);
+    return true;
+  }
+
+  if (documentRef.activeElement !== elements.sort) {
+    return false;
+  }
+
+  if (keyCode === remoteKeys.enter) {
+    event.preventDefault();
+    sort.open();
+    return true;
+  }
+
+  if (keyCode === remoteKeys.down) {
+    event.preventDefault();
+
+    if (state.albums.length > 0) {
+      state.focusedIndex = Math.min(state.preferredColumn, state.albums.length - 1);
+      renderAlbumWindow(elements, state);
+      focusCurrentAlbum(elements, state);
+      loadThumbnailsNearFocus(elements, options, state, state.loadGeneration);
+    }
+
+    return true;
+  }
+
+  if (keyCode === remoteKeys.left || keyCode === remoteKeys.back) {
+    event.preventDefault();
+    options.onReturnToShell?.();
+    return true;
+  }
+
+  if (keyCode === remoteKeys.up || keyCode === remoteKeys.right) {
+    event.preventDefault();
+    return true;
+  }
+
+  return false;
+}
+
 function handleKeydown(
   event: KeyboardEvent,
   documentRef: Document,
   elements: AlbumsScreenElements,
   options: AlbumsScreenOptions,
-  state: AlbumsScreenState
+  state: AlbumsScreenState,
+  sort: SettingsDropdown
 ): void {
   const keyCode = getKeyCode(event);
 
@@ -406,6 +535,28 @@ function handleKeydown(
   }
 
   if (!isAlbumsScreenNavigationActive(documentRef, elements)) {
+    return;
+  }
+
+  // CH ▲/▼ jump to the previous or next year, or letter, in the chosen order.
+  const channelDirection = readChannelDirection(keyCode);
+
+  if (channelDirection) {
+    event.preventDefault();
+    jumpToAlbum(
+      findAlbumGroupJump(state.albums, state.sortOrder, state.focusedIndex, channelDirection),
+      elements,
+      options,
+      state
+    );
+    return;
+  }
+
+  // Up from the first row reaches the Sort control.
+  if (keyCode === remoteKeys.up && state.focusedIndex < columnCount) {
+    event.preventDefault();
+    state.preferredColumn = state.focusedIndex % columnCount;
+    focusWithoutPageScroll(sort.control);
     return;
   }
 
@@ -469,6 +620,23 @@ function moveFocus(
 
   state.focusedIndex = result.index;
   state.preferredColumn = result.preferredColumn;
+  renderAlbumWindow(elements, state);
+  focusCurrentAlbum(elements, state);
+  loadThumbnailsNearFocus(elements, options, state, state.loadGeneration);
+}
+
+function jumpToAlbum(
+  index: number,
+  elements: AlbumsScreenElements,
+  options: AlbumsScreenOptions,
+  state: AlbumsScreenState
+): void {
+  if (index === state.focusedIndex) {
+    return;
+  }
+
+  state.focusedIndex = index;
+  state.preferredColumn = index % columnCount;
   renderAlbumWindow(elements, state);
   focusCurrentAlbum(elements, state);
   loadThumbnailsNearFocus(elements, options, state, state.loadGeneration);

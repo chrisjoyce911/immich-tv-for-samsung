@@ -3,15 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Album } from "../../domain/album";
 import { AppError } from "../../errors/app-error";
 import { remoteKeys } from "../../platform/tizen/keys";
+import { testAlbum } from "../../test/album";
 import { byId, loadAppMarkup, pressKey } from "../../test/app-markup";
 import { mountAlbumPicker, type AlbumPickerController } from "./album-picker-screen";
 
-const album = (index: number): Album => ({
-  assetCount: index + 1,
-  id: `album-${index}`,
-  name: `Album ${index}`,
-  thumbnailAssetId: `cover-${index}`
-});
+const album = (index: number): Album =>
+  testAlbum({
+    assetCount: index + 1,
+    id: `album-${index}`,
+    name: `Album ${index}`,
+    thumbnailAssetId: `cover-${index}`
+  });
 const choice = (index: number) => ({ id: `album-${index}`, name: `Album ${index}` });
 let controller: AlbumPickerController | null = null;
 

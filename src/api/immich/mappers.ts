@@ -24,6 +24,7 @@ import type {
 
 export function mapAlbum(dto: AlbumResponseDto): Album {
   return {
+    ...mapAlbumMetadata(dto),
     assetCount: dto.assetCount || 0,
     id: dto.id,
     name: dto.albumName,
@@ -31,10 +32,49 @@ export function mapAlbum(dto: AlbumResponseDto): Album {
   };
 }
 
+// The album's dates, description and sharing. These are extras: a missing or
+// unexpected value becomes null or empty rather than failing the album list.
+function mapAlbumMetadata(
+  dto: AlbumResponseDto
+): Pick<
+  Album,
+  "assetsUpdatedAt" | "description" | "endDate" | "shared" | "startDate" | "updatedAt"
+> {
+  return {
+    assetsUpdatedAt: readDateTime(dto.lastModifiedAssetTimestamp),
+    description: typeof dto.description === "string" ? dto.description.trim() : "",
+    endDate: readCalendarDate(dto.endDate),
+    shared: dto.shared === true,
+    startDate: readCalendarDate(dto.startDate),
+    updatedAt: readDateTime(dto.updatedAt)
+  };
+}
+
+// Immich sends an album's start and end as the local date at UTC midnight
+// ("2024-03-05T00:00:00.000Z"), so the date is read from the text, never
+// through the TV's time zone, which could move it to the day before.
+function readCalendarDate(value: unknown): string | null {
+  const match = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
+
+  if (!match) {
+    return null;
+  }
+
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+
+  return month >= 1 && month <= 12 && day >= 1 && day <= 31 ? match[0] : null;
+}
+
+function readDateTime(value: unknown): string | null {
+  return typeof value === "string" && !Number.isNaN(new Date(value).getTime()) ? value : null;
+}
+
 export function mapAlbumDetail(dto: AlbumDetailResponseDto): AlbumDetail {
   const directAssetCount = Array.isArray(dto.assets) ? dto.assets.length : 0;
 
   return {
+    ...mapAlbumMetadata(dto),
     assetCount: dto.assetCount ?? directAssetCount,
     id: dto.id,
     name: dto.albumName,

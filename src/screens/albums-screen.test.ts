@@ -5,15 +5,25 @@ import type { Album } from "../domain/album";
 import { AppError } from "../errors/app-error";
 import { remoteKeys } from "../platform/tizen/keys";
 import { byId, loadAppMarkup, pressKey } from "../test/app-markup";
-import { mountAlbumsScreen, type AlbumsScreenController } from "./albums-screen";
+import { testAlbum } from "../test/album";
+import {
+  mountAlbumsScreen,
+  type AlbumSortStore,
+  type AlbumsScreenController
+} from "./albums-screen";
 
 function album(index: number, thumbnailAssetId: string | null = null): Album {
-  return { assetCount: index + 1, id: `album-${index}`, name: `Album ${index}`, thumbnailAssetId };
+  return testAlbum({
+    assetCount: index + 1,
+    id: `album-${index}`,
+    name: `Album ${index}`,
+    thumbnailAssetId
+  });
 }
 
 let screen: AlbumsScreenController | null = null;
 
-function mount(loadAlbums: AlbumService["loadAlbums"]) {
+function mount(loadAlbums: AlbumService["loadAlbums"], sortStore?: AlbumSortStore) {
   const onOpenAlbum = vi.fn();
   const onReturnToShell = vi.fn();
   const service = {
@@ -27,7 +37,8 @@ function mount(loadAlbums: AlbumService["loadAlbums"]) {
   screen = mountAlbumsScreen({
     onOpenAlbum,
     onReturnToShell,
-    service: service as unknown as AlbumService
+    service: service as unknown as AlbumService,
+    sortStore
   });
 
   return { onOpenAlbum, onReturnToShell, service };
@@ -80,8 +91,10 @@ describe("Albums screen", () => {
     pressKey(remoteKeys.up);
     expect(focusedIndex()).toBe("1");
 
-    // Up from the top row stays put; Refresh lives on the left rail.
+    // Up from the top row reaches Sort; Down comes back to the same column.
     pressKey(remoteKeys.up);
+    expect(document.activeElement).toBe(byId("albums-sort"));
+    pressKey(remoteKeys.down);
     expect(focusedIndex()).toBe("1");
 
     pressKey(remoteKeys.left);
@@ -115,6 +128,16 @@ describe("Albums screen", () => {
     expect(focusedIndex()).toBe("7");
   });
 
+  it("shows an untitled album with a neutral name", async () => {
+    mount(async () => [album(0), { ...album(1), name: "" }]);
+
+    screen!.show();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(2));
+
+    expect(tiles()[1]?.getAttribute("aria-label")).toBe("Untitled album, 2 assets");
+    expect(tiles()[1]?.querySelector(".album-name")?.textContent).toBe("Untitled album");
+  });
+
   it("shows an empty library and leaves focus with the rail", async () => {
     const { onReturnToShell } = mount(async () => []);
 
@@ -128,6 +151,70 @@ describe("Albums screen", () => {
     expect(byId("albums-status").textContent).toContain("No albums");
     screen!.focusContent();
     expect(onReturnToShell).toHaveBeenCalled();
+  });
+
+  it("shows albums in the saved order, and re-sorts and saves a new choice", async () => {
+    const save = vi.fn();
+    const albums = [
+      { ...album(0), name: "Beach", assetCount: 5 },
+      { ...album(1), name: "Alps", assetCount: 50 },
+      { ...album(2), name: "City", assetCount: 20 }
+    ];
+    mount(async () => albums, { load: () => "name", save });
+    const names = () =>
+      Array.from(tiles()).map((tile) => tile.querySelector(".album-name")?.textContent);
+
+    screen!.show();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(3));
+    expect(names()).toEqual(["Alps", "Beach", "City"]);
+    expect(byId("albums-sort").getAttribute("aria-label")).toBe("Sort: Name A–Z");
+
+    screen!.focusContent();
+    pressKey(remoteKeys.right);
+    pressKey(remoteKeys.up);
+    expect(document.activeElement).toBe(byId("albums-sort"));
+
+    // Back closes the list unchanged.
+    pressKey(remoteKeys.enter);
+    expect(byId("albums-sort").getAttribute("aria-expanded")).toBe("true");
+    pressKey(remoteKeys.back);
+    expect(byId("albums-sort").getAttribute("aria-expanded")).toBe("false");
+    expect(save).not.toHaveBeenCalled();
+
+    // Name A–Z is the third choice; Most photos is the fourth.
+    pressKey(remoteKeys.enter);
+    pressKey(remoteKeys.down);
+    pressKey(remoteKeys.enter);
+    expect(save).toHaveBeenCalledWith("most-photos");
+    expect(names()).toEqual(["Alps", "City", "Beach"]);
+    expect(document.activeElement).toBe(byId("albums-sort"));
+    expect(byId("albums-sort").getAttribute("aria-label")).toBe("Sort: Most photos");
+
+    // A new order starts from the first album.
+    pressKey(remoteKeys.down);
+    expect(focusedIndex()).toBe("0");
+  });
+
+  it("jumps between letters with the channel keys when sorted by name", async () => {
+    const named = ["Apple", "Avocado", "Banana", "Blueberry", "Cherry"].map((name, index) => ({
+      ...album(index),
+      name
+    }));
+    mount(async () => named, { load: () => "name", save: vi.fn() });
+
+    screen!.show();
+    await vi.waitFor(() => expect(tiles()).toHaveLength(5));
+    screen!.focusContent();
+
+    pressKey(remoteKeys.channelDown);
+    expect(focusedIndex()).toBe("2");
+    pressKey(remoteKeys.channelDown);
+    expect(focusedIndex()).toBe("4");
+    pressKey(remoteKeys.channelUp);
+    expect(focusedIndex()).toBe("2");
+    pressKey(remoteKeys.right);
+    pressKey(remoteKeys.channelUp);
+    expect(focusedIndex()).toBe("2");
   });
 
   it("reports an error, leaves focus with the rail, and recovers on refresh", async () => {

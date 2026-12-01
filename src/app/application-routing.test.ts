@@ -15,6 +15,7 @@ import { remoteKeys } from "../platform/tizen/keys";
 import { createPassiveViewing } from "../platform/tizen/screensaver";
 import { byId, loadAppMarkup, pressKey } from "../test/app-markup";
 import { createFakeLifecycle, type FakeLifecycle } from "../test/fake-lifecycle";
+import { testAlbum } from "../test/album";
 import type { AlbumService } from "./album-service";
 import { composeApplication, type Application } from "./application";
 import type { ConnectionService } from "./connection-service";
@@ -42,8 +43,8 @@ function moreAssets(from: number, to: number): AlbumAsset[] {
   );
 }
 const albums: Album[] = [
-  { assetCount: 2, id: "album-1", name: "Holiday", thumbnailAssetId: null },
-  { assetCount: 2, id: "album-2", name: "Garden", thumbnailAssetId: null }
+  testAlbum({ assetCount: 2, id: "album-1", name: "Holiday" }),
+  testAlbum({ assetCount: 2, id: "album-2", name: "Garden" })
 ];
 const person: Person = { id: "person-1", isFavorite: false, name: "Alex" };
 const memorySummary: Memory = {
@@ -479,12 +480,9 @@ describe("application routing", () => {
   });
 
   it("opens the Albums screen from the Albums rail's See more", async () => {
-    const manyAlbums = Array.from({ length: 20 }, (_, index) => ({
-      assetCount: 1,
-      id: `album-${index}`,
-      name: `Album ${index}`,
-      thumbnailAssetId: null
-    }));
+    const manyAlbums = Array.from({ length: 20 }, (_, index) =>
+      testAlbum({ assetCount: 1, id: `album-${index}`, name: `Album ${index}` })
+    );
     await start({ overrides: { loadAlbums: vi.fn(async () => manyAlbums) } });
     await focusHomeRail("albums", 18);
     expect(active()?.getAttribute("aria-label")).toBe("See more Albums");

@@ -13,7 +13,7 @@ const storageKey = "immich-tv.app-settings";
 // differ only by missing settings, which normalising fills with defaults. A
 // change that cannot be read that way bumps the version and adds a step to
 // migrateStoredAppSettings.
-export const appSettingsSchemaVersion = 6;
+export const appSettingsSchemaVersion = 7;
 
 type StoredAppSettings = Partial<AppSettings> & { schemaVersion?: number };
 
@@ -55,6 +55,8 @@ function migrateStoredAppSettings(stored: StoredAppSettings): Partial<AppSetting
   // 5-second default.
   // Version 4 to 5 added the supporter toggle (ADR 0021), off when missing.
   // Version 5 to 6 added the OLED keep-awake (ADR 0023), off when missing.
+  // Version 6 to 7 added the Albums screen's sort order, Newest photos
+  // when missing.
   delete settings.schemaVersion;
 
   return settings;

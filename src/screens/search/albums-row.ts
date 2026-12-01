@@ -1,4 +1,5 @@
 import { removeSearchAlbum, type SearchAlbum } from "../../domain/search";
+import { formatAlbumName } from "../../presentation/album-labels";
 import { formatSearchAlbumsSummary, searchAlbumsRule } from "../../presentation/search-labels";
 import {
   createRemovableChip,
@@ -70,7 +71,9 @@ export function createAlbumsRow(context: SearchPanelContext, options: AlbumsRowO
       );
 
       chosen.slice(0, visibleAlbumChipCount).forEach((album) => {
-        controls.appendChild(createRemovableChip(documentRef, chipPrefix + album.id, album.name));
+        controls.appendChild(
+          createRemovableChip(documentRef, chipPrefix + album.id, formatAlbumName(album))
+        );
       });
 
       if (chosen.length > visibleAlbumChipCount) {
