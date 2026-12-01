@@ -18,9 +18,18 @@ Each TV's key appears in Immich under Account Settings → API Keys, where you c
 
 Nothing on disk. Pairings in progress are held in memory for at most 10 minutes; an approved one is forgotten as soon as the TV collects it, or after 2 minutes. Passwords and keys pass through but are never stored or logged; the log only says when a pairing starts, is approved and is collected. Restarting the service forgets any pairing in progress, and the TV starts again.
 
-## Running it with Docker Compose
+## Running it
 
-Add it next to Immich, on Immich's Docker network so it can reach `immich_server` directly, and route `/tv-pair` on your Immich address to it. With Traefik:
+The service is a small web server on port 3000. The TV looks for it in two places, in this order, and offers "Pair with phone" when either answers:
+
+1. `<your Immich address>/tv-pair`, for example `https://photos.example.com/tv-pair`: your reverse proxy sends `/tv-pair` to the service and everything else to Immich (option A).
+2. `http://<your Immich host>:2284/tv-pair`: the service on its own port, for Immich without a reverse proxy (option B).
+
+If neither answers, the TV's Settings work as before, with the server address and an API key.
+
+### Option A: behind your reverse proxy (HTTPS)
+
+Run the service on Immich's Docker network, so it can reach `immich_server` directly, and add one rule to your proxy for `/tv-pair` on the Immich host. Set `TRUST_PROXY: "true"` so rate limits see each client's own address.
 
 ```yaml
 services:
@@ -35,17 +44,78 @@ services:
     mem_limit: 128m
     networks:
       - immich # Immich's network
-      - traefik
-    labels:
-      - traefik.enable=true
-      - traefik.http.routers.immich-tv-pair.rule=Host(`photos.example.com`) && PathPrefix(`/tv-pair`)
-      - traefik.http.routers.immich-tv-pair.tls=true
-      - traefik.http.services.immich-tv-pair.loadbalancer.server.port=3000
 ```
 
-Traefik prefers the longer rule, so `/tv-pair` goes to the service and everything else still goes to Immich. With nginx, add a `location /tv-pair/ { proxy_pass http://immich-tv-pair:3000; }` block beside Immich's, and set `X-Forwarded-For`.
+The rule for each common proxy:
 
-Without a reverse proxy, publish the port and set `PUBLIC_PAIR_URL` to the address the phone should open.
+- **Traefik** (labels on the service; Traefik prefers the longer rule, so Immich keeps everything else). Add the service to Traefik's network too.
+
+  ```yaml
+  labels:
+    - traefik.enable=true
+    - traefik.http.routers.immich-tv-pair.rule=Host(`photos.example.com`) && PathPrefix(`/tv-pair`)
+    - traefik.http.routers.immich-tv-pair.tls=true
+    - traefik.http.services.immich-tv-pair.loadbalancer.server.port=3000
+  ```
+
+- **nginx**, in Immich's `server` block:
+
+  ```nginx
+  location /tv-pair {
+    proxy_pass http://immich-tv-pair:3000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+  ```
+
+- **Caddy**:
+
+  ```caddy
+  photos.example.com {
+    handle /tv-pair* {
+      reverse_proxy immich-tv-pair:3000
+    }
+    handle {
+      reverse_proxy immich_server:2283
+    }
+  }
+  ```
+
+- **Nginx Proxy Manager**: on Immich's proxy host, add a Custom Location `/tv-pair` forwarding to `immich-tv-pair` port `3000`.
+- **Cloudflare Tunnel**: an ingress rule above Immich's:
+
+  ```yaml
+  ingress:
+    - hostname: photos.example.com
+      path: ^/tv-pair
+      service: http://immich-tv-pair:3000
+    - hostname: photos.example.com
+      service: http://immich_server:2283
+  ```
+
+- **Synology's built-in reverse proxy** can't route by path. Use option B on your home network, or a proxy that can.
+
+The service keeps its `/tv-pair` prefix: forward the path unchanged, without stripping it.
+
+### Option B: no reverse proxy (Immich at `http://<host>:2283`)
+
+Add the service to Immich's own `docker-compose.yml`, so it shares Immich's network, and publish it on port 2284:
+
+```yaml
+  immich-tv-pair:
+    container_name: immich_tv_pair
+    build: ./immich-tv-for-samsung/pair-service
+    restart: always
+    ports:
+      - "2284:3000"
+    environment:
+      IMMICH_URL: http://immich_server:2283
+      PUBLIC_IMMICH_URL: http://192.168.1.10:2283
+      PUBLIC_PAIR_URL: http://192.168.1.10:2284/tv-pair
+    mem_limit: 128m
+```
+
+Use your server's address in place of `192.168.1.10`. Without HTTPS, your phone sends your Immich password over your home network unencrypted, exactly as when you sign in to Immich itself at an `http://` address. If that matters to you, choose "Use an API key instead" on the pairing page.
 
 ## Settings
 
@@ -64,7 +134,7 @@ All paths are under `BASE_PATH`, with JSON bodies.
 
 For the TV (cross-origin allowed, no cookies):
 
-- `GET api/info` → `{ "service": "immich-tv-pair", "protocol": 1 }`. A TV can look for this at `<server>/tv-pair/api/info` to offer pairing.
+- `GET api/info` → `{ "service": "immich-tv-pair", "protocol": 1 }`. The TV looks for this at `<server>/tv-pair/api/info`, then `http://<server host>:2284/tv-pair/api/info` (see "Running it").
 - `POST api/pairings` with `{ "deviceName": "Lounge" }` → `201 { "pollSecret", "code", "pairUrl", "expiresAt", "pollIntervalSeconds" }`. Show `code` and a QR code of `pairUrl`; keep `pollSecret` to yourself.
 - `POST api/pairings/poll` with `{ "pollSecret" }` → `{ "status": "waiting" }`, or once `{ "status": "approved", "serverUrl", "apiKey", "userName" }`, then `404 { "status": "expired" }`.
 

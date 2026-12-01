@@ -17,6 +17,7 @@ What was checked (1 December 2026):
 - **It creates a read-only key per TV.** After the phone signs in (`POST /api/auth/login`), the service creates an API key with exactly the permissions in README.md's "Required API key permissions" (a test keeps the two lists in step), named "Immich TV – <TV name>", and signs the session out. People who don't use a password paste an API key instead, which the service checks with `GET /api/users/me`.
 - **The TV polls; the phone approves.** The TV starts a pairing and gets a secret it alone polls with, a short code, and a QR link carrying a separate token. The phone uses the link or code to approve. The key is given to the TV once, then forgotten. Protocol: `pair-service/README.md`.
 - **Nothing is stored.** Pairings live in memory for at most 10 minutes; nothing is written to disk or logged beyond "started", "approved" and "collected".
+- **Found from the server address.** A TV looks for the service at `<server>/tv-pair` (a reverse proxy routing that path beside Immich: Traefik, nginx, Caddy, Nginx Proxy Manager, Cloudflare Tunnel), then at `http://<server host>:2284/tv-pair` (no reverse proxy). Without either, nothing changes: the server address and an API key, as before.
 - **Node with no dependencies.** Node 22's built-in HTTP server and type stripping run the TypeScript directly, so the image is `node:22-alpine` plus the service's own files.
 
 ## Consequences
