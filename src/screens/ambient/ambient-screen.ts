@@ -30,7 +30,11 @@ type AmbientScreenOptions = {
   passiveViewing?: PassiveViewing;
   service: Pick<
     AlbumService,
-    "loadAssetPlaybackUrl" | "loadAssetViewerStillUrl" | "revokeImageUrl"
+    | "loadAssetPlaybackUrl"
+    | "loadAssetViewerStillUrl"
+    | "loadLivePhotoMotionUrl"
+    | "revokeImageUrl"
+    | "revokeMotionUrl"
   >;
 };
 
@@ -210,6 +214,10 @@ export function mountAmbientScreen(options: AmbientScreenOptions): AmbientScreen
         player = createAmbientPlayer({
           elements: { layers, video },
           intervalMs: start.settings.intervalSeconds * 1000,
+          livePhotoMotion: start.settings.livePhotoMotion,
+          livePhotoSound: start.settings.livePhotoSound,
+          panPortraits: start.settings.panPortraits,
+          panSpeedPxPerS: start.settings.panSpeed,
           onShow(asset) {
             showDetails(asset);
           },
