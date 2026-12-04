@@ -3383,7 +3383,6 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
 
 .ambient-details {
   margin: 8px 0 0;
-  overflow: hidden;
   color: var(--ambient-text-detail);
   font-size: 26px;
   font-weight: 700;
@@ -3399,6 +3398,13 @@ button.asset-viewer-faces[aria-pressed="true"]:focus {
     -1px -1px 2px var(--ambient-text-outline-strong),
     0 0 6px var(--ambient-text-outline),
     0 0 18px var(--ambient-text-halo);
+}
+
+/* The place, then the date and time, each on its own line and cut short on
+   its own. */
+.ambient-details-line {
+  display: block;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

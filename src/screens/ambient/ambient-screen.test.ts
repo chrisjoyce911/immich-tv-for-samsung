@@ -335,13 +335,31 @@ describe("ambient presentation", () => {
     // The first picture's details wait for its fade, like every later one's.
     expect(byId("ambient-details").textContent).toBe("");
     await f.endFade();
-    expect(byId("ambient-details").textContent).toBe("1 Jun 2024 · Exampleton, Exampleland");
+    // The place on one line, the date and time on the next.
+    expect(Array.from(byId("ambient-details").children).map((line) => line.textContent)).toEqual([
+      "Exampleton, Exampleland",
+      "1 Jun 2024 · 10:00"
+    ]);
     expect(byId("ambient-overlay").getAttribute("data-position")).toBe("0");
 
     await vi.advanceTimersByTimeAsync(ambientOverlayMoveMs);
     expect(byId("ambient-overlay").getAttribute("data-position")).toBe("1");
     await vi.advanceTimersByTimeAsync(ambientOverlayMoveMs * 3);
     expect(byId("ambient-overlay").getAttribute("data-position")).toBe("0");
+  });
+
+  it("leaves the place line out when a photo has no place", async () => {
+    fixture();
+    await screen!.start({
+      quiet: false,
+      settings: settings({ showDetails: true }),
+      source: sequenceSource((i) => asset(`a${i}`, { location: null }))
+    });
+    await flush();
+
+    expect(Array.from(byId("ambient-details").children).map((line) => line.textContent)).toEqual([
+      "1 Jun 2024 · 10:00"
+    ]);
   });
 
   it("hides the clock and details when they are off", async () => {
