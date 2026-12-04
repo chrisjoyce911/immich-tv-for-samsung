@@ -32,6 +32,8 @@ export type AmbientSettings = {
   // Open when the TV turns on (ADR 0027): the app opens into ambient mode
   // each time the TV comes out of standby; off by default.
   openOnPowerOn: boolean;
+  // Videos play with their sound; off (muted) by default.
+  videoSound: boolean;
 };
 
 export const ambientSources: AmbientSource[] = ["all", "favorites", "recent", "album", "memories"];
@@ -65,7 +67,8 @@ export const defaultAmbientSettings: AmbientSettings = {
   source: "all",
   startAfterIdleMinutes: 0,
   stopAfterHours: 0,
-  openOnPowerOn: false
+  openOnPowerOn: false,
+  videoSound: false
 };
 
 // In order is offered for an album and for Memories only.
@@ -105,7 +108,8 @@ export function normalizeAmbientSettings(value: unknown): AmbientSettings {
     source: oneOf(stored.source, ambientSources, defaultAmbientSettings.source),
     startAfterIdleMinutes: oneOf(stored.startAfterIdleMinutes, ambientIdleOptions, 0),
     stopAfterHours: oneOf(stored.stopAfterHours, ambientStopOptions, 0),
-    openOnPowerOn: stored.openOnPowerOn === true
+    openOnPowerOn: stored.openOnPowerOn === true,
+    videoSound: stored.videoSound === true
   };
 }
 

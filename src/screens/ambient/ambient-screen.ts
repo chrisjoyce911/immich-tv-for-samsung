@@ -242,6 +242,7 @@ export function mountAmbientScreen(options: AmbientScreenOptions): AmbientScreen
           livePhotoSound: start.settings.livePhotoSound,
           panPortraits: start.settings.panPortraits,
           panSpeedPxPerS: start.settings.panSpeed,
+          videoSound: start.settings.videoSound,
           onShow(asset) {
             root.removeAttribute("data-over-splash");
             showDetails(asset);

@@ -22,7 +22,8 @@ describe("ambient settings", () => {
       livePhotoSound: false,
       panPortraits: false,
       panSpeed: 80,
-      openOnPowerOn: false
+      openOnPowerOn: false,
+      videoSound: false
     });
   });
 
@@ -38,6 +39,13 @@ describe("ambient settings", () => {
   it("keeps Open when the TV turns on off unless saved on", () => {
     expect(normalizeAmbientSettings({ openOnPowerOn: true }).openOnPowerOn).toBe(true);
     expect(normalizeAmbientSettings({ openOnPowerOn: "yes" }).openOnPowerOn).toBe(false);
+  });
+
+  it("plays video sound only when it was turned on", () => {
+    expect(normalizeAmbientSettings({ videoSound: true }).videoSound).toBe(true);
+    expect(normalizeAmbientSettings({ videoSound: "yes" }).videoSound).toBe(false);
+    // Settings saved before the option existed stay muted.
+    expect(normalizeAmbientSettings({ includeVideos: true }).videoSound).toBe(false);
   });
 
   it("offers In order only for an album and Memories", () => {

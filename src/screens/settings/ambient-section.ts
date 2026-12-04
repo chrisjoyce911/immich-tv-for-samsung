@@ -55,6 +55,7 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
     lockableChoice(includeVideos, requireElement(documentRef, "ambient-include-videos-hint")),
     lockableChoice(livePhotoMotion, requireElement(documentRef, "ambient-live-photo-motion-hint"))
   ];
+  const videoSound = requireElement<HTMLInputElement>(documentRef, "ambient-video-sound");
   const showClock = requireElement<HTMLInputElement>(documentRef, "ambient-show-clock");
   const showDetails = requireElement<HTMLInputElement>(documentRef, "ambient-show-details");
   const onPowerOn = requireElement<HTMLInputElement>(documentRef, "ambient-on-power-on");
@@ -170,7 +171,8 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
       source: source.value(),
       startAfterIdleMinutes: Number(idle.value()),
       stopAfterHours: Number(stop.value()),
-      openOnPowerOn: onPowerOn.checked
+      openOnPowerOn: onPowerOn.checked,
+      videoSound: videoSound.checked
     });
   }
 
@@ -198,6 +200,7 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
       idle.setValue(String(ambient.startAfterIdleMinutes));
       stop.setValue(String(ambient.stopAfterHours));
       includeVideos.checked = ambient.includeVideos;
+      videoSound.checked = ambient.videoSound;
       livePhotoMotion.checked = ambient.livePhotoMotion;
       livePhotoSound.checked = ambient.livePhotoSound;
       panPortraits.checked = ambient.panPortraits;

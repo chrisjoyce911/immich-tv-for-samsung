@@ -349,13 +349,14 @@ describe("ambient presentation", () => {
   });
 
   it("leaves the place line out when a photo has no place", async () => {
-    fixture();
+    const f = fixture();
     await screen!.start({
       quiet: false,
       settings: settings({ showDetails: true }),
       source: sequenceSource((i) => asset(`a${i}`, { location: null }))
     });
     await flush();
+    await f.endFade();
 
     expect(Array.from(byId("ambient-details").children).map((line) => line.textContent)).toEqual([
       "1 Jun 2024 · 10:00"
@@ -434,6 +435,44 @@ describe("ambient presentation", () => {
     await f.endFade();
     expect(f.video.hidden).toBe(true);
     expect(f.video.hasAttribute("data-waiting")).toBe(false);
+  });
+
+  it("plays a video with sound when Play video sound is on", async () => {
+    const f = fixture();
+    const source = sequenceSource((i) =>
+      i === 0 ? asset("v", { durationMs: 300000, type: "video" }) : asset(`a${i}`)
+    );
+    await screen!.start({
+      quiet: false,
+      settings: settings({ includeVideos: true, videoSound: true }),
+      source
+    });
+    await flush();
+
+    expect(f.video.muted).toBe(false);
+    expect(f.video.hidden).toBe(false);
+  });
+
+  it("falls back to muted when the TV won't start a video with sound", async () => {
+    const f = fixture();
+    f.video.play = vi.fn(async () => {
+      if (!f.video.muted) {
+        throw new DOMException("Autoplay with sound is not allowed.", "NotAllowedError");
+      }
+    });
+    const source = sequenceSource((i) =>
+      i === 0 ? asset("v", { durationMs: 300000, type: "video" }) : asset(`a${i}`)
+    );
+    await screen!.start({
+      quiet: false,
+      settings: settings({ includeVideos: true, videoSound: true }),
+      source
+    });
+    await flush();
+
+    expect(f.video.play).toHaveBeenCalledTimes(2);
+    expect(f.video.muted).toBe(true);
+    expect(f.video.hidden).toBe(false);
   });
 
   it("moves on when a video ends before the cap", async () => {
