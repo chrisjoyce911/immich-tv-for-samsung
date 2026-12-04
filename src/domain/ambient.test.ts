@@ -21,7 +21,8 @@ describe("ambient settings", () => {
       livePhotoMotion: false,
       livePhotoSound: false,
       panPortraits: false,
-      panSpeed: 80
+      panSpeed: 80,
+      openOnPowerOn: false
     });
   });
 
@@ -32,6 +33,11 @@ describe("ambient settings", () => {
     expect(normalizeAmbientSettings({ includeVideos: true }).livePhotoMotion).toBe(false);
     expect(normalizeAmbientSettings({ livePhotoSound: true }).livePhotoSound).toBe(true);
     expect(normalizeAmbientSettings({ livePhotoMotion: true }).livePhotoSound).toBe(false);
+  });
+
+  it("keeps Open when the TV turns on off unless saved on", () => {
+    expect(normalizeAmbientSettings({ openOnPowerOn: true }).openOnPowerOn).toBe(true);
+    expect(normalizeAmbientSettings({ openOnPowerOn: "yes" }).openOnPowerOn).toBe(false);
   });
 
   it("offers In order only for an album and Memories", () => {

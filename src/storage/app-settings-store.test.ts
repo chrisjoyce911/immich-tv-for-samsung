@@ -84,7 +84,8 @@ describe("app settings store", () => {
         livePhotoMotion: true,
         livePhotoSound: true,
         panPortraits: true,
-        panSpeed: 120
+        panSpeed: 120,
+        openOnPowerOn: true
       },
       autoplayVideos: true,
       highContrast: true,

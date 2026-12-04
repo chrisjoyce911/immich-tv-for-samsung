@@ -57,6 +57,7 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
   ];
   const showClock = requireElement<HTMLInputElement>(documentRef, "ambient-show-clock");
   const showDetails = requireElement<HTMLInputElement>(documentRef, "ambient-show-details");
+  const onPowerOn = requireElement<HTMLInputElement>(documentRef, "ambient-on-power-on");
   let album: AmbientSettings["album"] = null;
 
   const source = mountSettingsDropdown({
@@ -168,7 +169,8 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
       showDetails: showDetails.checked,
       source: source.value(),
       startAfterIdleMinutes: Number(idle.value()),
-      stopAfterHours: Number(stop.value())
+      stopAfterHours: Number(stop.value()),
+      openOnPowerOn: onPowerOn.checked
     });
   }
 
@@ -202,6 +204,7 @@ export function createAmbientSection(documentRef: Document): AmbientSection {
       panSpeed.setValue(String(ambient.panSpeed));
       showClock.checked = ambient.showClock;
       showDetails.checked = ambient.showDetails;
+      onPowerOn.checked = ambient.openOnPowerOn;
       setVideosAllowed(!settings.oledKeepAwake);
       updateFields();
       updatePan(false);
