@@ -60,7 +60,7 @@ export type ApplicationShellController = {
   ): void;
   collapseRail(): void;
   // Puts the splash back up over the app, holding remote keys back as while
-  // loading, until hideSplash or revealApp (ADR 0024).
+  // loading, until hideSplash or revealApp (ADR 0027).
   coverWithSplash(): void;
   destroy(): void;
   expandRail(): void;

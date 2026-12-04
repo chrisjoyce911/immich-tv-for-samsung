@@ -1,6 +1,6 @@
 import type { Logger } from "../../logging/logger";
 
-// Open when the TV turns on (ADR 0024): the app's half of it. The app starts
+// Open when the TV turns on (ADR 0027): the app's half of it. The app starts
 // its bundled background service (service/ambient-on-power-on.js) with the
 // current setting in the launch request. Each time the TV comes out of
 // standby, the service asks for ambient mode two ways, with one nonce:

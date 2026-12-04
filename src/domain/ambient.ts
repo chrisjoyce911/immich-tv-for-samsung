@@ -20,7 +20,7 @@ export type AmbientSettings = {
   startAfterIdleMinutes: number;
   // 0 is Never.
   stopAfterHours: number;
-  // Open when the TV turns on (ADR 0024): the app opens into ambient mode
+  // Open when the TV turns on (ADR 0027): the app opens into ambient mode
   // each time the TV comes out of standby; off by default.
   openOnPowerOn: boolean;
 };

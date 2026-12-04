@@ -51,7 +51,7 @@ export type AmbientController = {
   // Starts now with these settings (the Settings form's current choices).
   startNow(settings: AmbientSettings): void;
   // Starts quietly with the saved settings, as an idle start does, when the
-  // TV turns on (ADR 0024); not while already active. Resolves once ambient
+  // TV turns on (ADR 0027); not while already active. Resolves once ambient
   // mode shows, or has nothing to show, or was already active.
   startIdle(startOptions?: { overSplash?: boolean }): Promise<void>;
 };

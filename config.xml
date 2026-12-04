@@ -8,7 +8,7 @@
   <content src="index.html" />
   <access origin="*" subdomains="true" />
   <feature name="http://tizen.org/feature/screen.size.all" />
-  <!-- Open when the TV turns on (ADR 0024): the bundled service. -->
+  <!-- Open when the TV turns on (ADR 0027): the bundled service. -->
   <feature name="http://tizen.org/feature/web.service" />
   <icon src="icon.png" />
   <name>Immich TV for Samsung</name>

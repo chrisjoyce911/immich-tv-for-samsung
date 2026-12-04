@@ -1,4 +1,4 @@
-// Open when the TV turns on (ADR 0024): a Tizen web service bundled with the
+// Open when the TV turns on (ADR 0027): a Tizen web service bundled with the
 // app. Each time the TV comes out of standby, it opens the app straight into
 // ambient mode, before Samsung TV Plus or the Home screen settle in front.
 //

@@ -36,7 +36,7 @@ type AmbientScreenOptions = {
 export type AmbientStartOptions = {
   // Started by the idle timer: show nothing unless there is a picture.
   quiet: boolean;
-  // Opened as the TV turned on (ADR 0024): the screen stays see-through over
+  // Opened as the TV turned on (ADR 0027): the screen stays see-through over
   // the splash until its first picture has faded in, so the splash turns
   // straight into the picture.
   overSplash?: boolean;

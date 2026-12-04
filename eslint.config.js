@@ -35,7 +35,7 @@ export default tseslint.config(
     }
   },
   {
-    // The bundled Tizen web service (ADR 0024) runs in the TV's Node runtime
+    // The bundled Tizen web service (ADR 0027) runs in the TV's Node runtime
     // as CommonJS, with the TV's `tizen` global, and is shipped as written:
     // plain ES5 that older TVs' Node versions also run, so its `catch`
     // clauses keep a binding they don't always use.

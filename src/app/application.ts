@@ -65,7 +65,7 @@ type AppRoute =
 export type ApplicationDependencies = {
   albumService: AlbumService;
   // Open when the TV turns on: the background service's setting and its
-  // requests to start ambient mode (ADR 0024). Absent off the TV.
+  // requests to start ambient mode (ADR 0027). Absent off the TV.
   ambientOnPowerOn?: AmbientOnPowerOn;
   connectionService: ConnectionService;
   documentRef?: Document;
@@ -87,7 +87,7 @@ export type Application = {
 };
 
 // The longest the splash waits, back in front, for the ambient service to say
-// whether the TV is turning on (ADR 0024); it answers at once when running.
+// whether the TV is turning on (ADR 0027); it answers at once when running.
 const serviceAnswerLimitMs = 3000;
 // The longest the splash waits for Home's rails at launch (see
 // showHomeBehindSplash).
@@ -99,12 +99,12 @@ export function composeApplication(dependencies: ApplicationDependencies): Appli
   const documentRef = dependencies.documentRef || document;
   let destroyed = false;
   let route: AppRoute | null = null;
-  // Ambient mode opening as the TV turned on, until it shows (ADR 0024).
+  // Ambient mode opening as the TV turned on, until it shows (ADR 0027).
   let ambientCover: Promise<void> | null = null;
-  // The splash went up as the app went to the background (ADR 0024).
+  // The splash went up as the app went to the background (ADR 0027).
   let coveredWhileHidden = false;
   // Back in front, waiting with the splash up for the service to say whether
-  // the TV is turning on (ADR 0024).
+  // the TV is turning on (ADR 0027).
   let serviceAnswerTimer: number | null = null;
 
   const exitConfirmation = mountExitConfirmation({
@@ -460,7 +460,7 @@ export function composeApplication(dependencies: ApplicationDependencies): Appli
     connectionScreen.focusAmbientAlbum();
   }
 
-  // Gives the background service the saved settings (ADR 0024).
+  // Gives the background service the saved settings (ADR 0027).
   function configureAmbientOnPowerOn(): void {
     const settings = readEffectiveAmbientSettings(settingsStore.load());
 
@@ -471,7 +471,7 @@ export function composeApplication(dependencies: ApplicationDependencies): Appli
     }
   }
 
-  // Opens ambient mode as the TV turned on (ADR 0024). The splash covers the
+  // Opens ambient mode as the TV turned on (ADR 0027). The splash covers the
   // app until ambient mode shows, so the first picture fades in over the
   // splash rather than after a glimpse of the menu. `splashIsCover`: the
   // splash is up only to cover the app, not for loading at launch.
